@@ -129,7 +129,13 @@ if (firstImage) {
         :key="i"
         class="relative pt-[56.2%] bg-rui-grey-100"
       >
+        <!--
+          Only the first slide is in the prerendered HTML. The others sit next to it, within the
+          distance at which the browser fetches lazy images, so they would download before the
+          first paint even though nobody sees them until the slider runs.
+        -->
         <img
+          v-if="i === 0 || swiperReady"
           :src="image.src"
           :srcset="getSrcset(image)"
           :sizes="imageSizes"
