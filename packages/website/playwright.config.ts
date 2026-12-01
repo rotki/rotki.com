@@ -96,7 +96,8 @@ export default defineConfig({
       },
       url: `http://localhost:${port}/health`,
       reuseExistingServer: !process.env.CI,
-      timeout: 30000,
+      // A go.sum change misses CI's module cache, and the download and cold build outlast 30 s
+      timeout: 120000,
     },
   ],
 });
