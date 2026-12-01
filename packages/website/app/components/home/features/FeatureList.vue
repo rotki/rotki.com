@@ -57,7 +57,7 @@ const [DefineTab, ReuseTab] = createReusableTemplate<{
   </DefineTab>
   <section
     id="features"
-    class="py-16 md:py-24 bg-rui-grey-50"
+    class="py-16 md:py-24 bg-rui-grey-50 render-when-near"
   >
     <div class="container">
       <div class="pb-12 md:pb-16">

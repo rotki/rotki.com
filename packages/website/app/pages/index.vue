@@ -97,13 +97,13 @@ definePageMeta({
     <HomeBanner />
   </div>
   <FeatureList />
-  <WhyRotki />
-  <McpSpotlight />
-  <Testimonials />
-  <PremiumFeatures />
+  <WhyRotki class="render-when-near" />
+  <McpSpotlight class="render-when-near" />
+  <Testimonials class="render-when-near" />
+  <PremiumFeatures class="render-when-near" />
   <section
     id="pricing"
-    class="pt-4 scroll-mt-8"
+    class="pt-4 scroll-mt-8 render-when-near"
   >
     <div class="container flex flex-col items-center text-center gap-3 mb-14">
       <h2 class="text-h3 font-bold!">
@@ -115,6 +115,6 @@ definePageMeta({
     </div>
     <PricingSection compact />
   </section>
-  <HomeFaq />
-  <DownloadCallToAction />
+  <HomeFaq class="render-when-near" />
+  <DownloadCallToAction class="render-when-near" />
 </template>

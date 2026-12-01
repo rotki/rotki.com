@@ -84,6 +84,16 @@
   @apply px-4 md:px-12 xl:px-16;
 }
 
+/*
+ * For long sections below the first screen: they stay in the HTML, but the browser skips their
+ * style, layout and paint until they come near the viewport, which shortens the first render.
+ * The browser remembers each section's real height once shown; 800px is only the first guess.
+ */
+@utility render-when-near {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 800px;
+}
+
 html {
   overflow-y: scroll;
 }
