@@ -8,6 +8,7 @@ import { integrationPrerenderRoutes } from './app/utils/integration-prerender';
 import { closedJobRoutes, jobsPrerenderRoutes } from './app/utils/jobs-prerender';
 import { llms } from './app/utils/llms-config';
 import { writeLlmsPages } from './app/utils/llms-pages';
+import { withLowPriorityModulePreloads } from './app/utils/module-preload';
 import { devOptimizeDeps } from './app/utils/optimize-deps';
 import { clientOnlyRouteRules, writeSpaManifest } from './app/utils/spa-routes';
 
@@ -318,12 +319,13 @@ export default defineNuxtConfig({
      * finished output rather than at `rollup:before`, when nothing exists yet.
      *
      * Also preloads Inter in every generated HTML file as it is written, the
-     * client-only routes' 200.html shell included.
+     * client-only routes' 200.html shell included, and lowers the priority of the
+     * prerendered pages' script preloads so the first paint does not wait for them.
      */
     'nitro:init': (nitro) => {
       nitro.hooks.hook('prerender:generate', (route) => {
         if (route.contents && route.fileName?.endsWith('.html'))
-          route.contents = withFontPreload(route.contents, nitro.options.publicAssets);
+          route.contents = withLowPriorityModulePreloads(withFontPreload(route.contents, nitro.options.publicAssets));
       });
       nitro.hooks.hook('prerender:done', () => {
         writeSpaManifest(nitro.options.output.publicDir);

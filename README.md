@@ -216,6 +216,13 @@ is really needed up front, raise the budget in `PAGE_BUDGETS_KB`
 (`packages/website/scripts/check-initial-chunks.ts`) in the same pull request and say why in its
 description.
 
+**What the first paint waits for.** A prerendered page paints from its HTML, `entry.css`, the
+preloaded Inter font and, on the home page, the first slide. The build marks every script preload
+of a prerendered page `fetchpriority="low"` (`app/utils/module-preload.ts`): the scripts still
+start at once, but take the bandwidth only after those. Long sections below the first screen carry
+the `render-when-near` class (`app/assets/css/tailwind.css`), so the browser skips their layout
+until they are about to scroll into view; give new home page sections that class too.
+
 ## Links sent in emails
 
 The Python backend (rotki-web) sends emails that link to these pages. Changing a path or a query
