@@ -17,9 +17,9 @@ usePageSeoNoIndex('pay with paypal');
 
 useAutoLogout();
 
-onBeforeRouteLeave((to, _from, next) => {
-  next(false);
+onBeforeRouteLeave((to): false => {
   window.location.href = to.fullPath;
+  return false;
 });
 </script>
 

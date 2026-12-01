@@ -105,10 +105,9 @@ onUnmounted(() => {
   cleanup();
 });
 
-onBeforeRouteLeave((to, from, next) => {
+onBeforeRouteLeave((): void => {
   cleanup();
   clearStoredData();
-  next();
 });
 </script>
 
