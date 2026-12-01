@@ -59,15 +59,15 @@ const MAX_UI_COMPONENT_PAGE_SHARE = 0.5;
  * `defineLazyHydrationComponent` instead, or raise the budget in the same pull request and say why.
  */
 const PAGE_BUDGETS_KB: Readonly<Record<string, number>> = {
-  '/': 245,
-  '/products': 245,
-  '/pricing': 259,
-  '/download': 280,
-  '/integrations': 255,
-  '/integrations/aave': 245,
-  '/compare': 255,
-  '/compare/koinly': 255,
-  '/features': 255,
+  '/': 260,
+  '/products': 260,
+  '/pricing': 275,
+  '/download': 295,
+  '/integrations': 270,
+  '/integrations/aave': 260,
+  '/compare': 270,
+  '/compare/koinly': 270,
+  '/features': 270,
 };
 
 /**

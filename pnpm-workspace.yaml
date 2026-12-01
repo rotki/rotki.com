@@ -28,6 +28,13 @@ overrides:
   # GHSA-px8p-9vwx-vf98: satori's @shuding/opentype.js allows ^0.7.3, but pnpm
   # (install and dedupe) keeps the vulnerable 0.7.3. Drop this when satori moves on.
   fflate@^0.7: 0.7.5
+  # GHSA-3g3m-2fjr-6pw4: js-beautify and @vercel/nft allow ^13, but pnpm (install
+  # and dedupe) keeps the vulnerable 13.0.6. GHSA-qxr8-q827-836c also covers 13.0.7
+  # and needs 14.0.6, which their ranges do not allow. Drop this when they move on.
+  glob@^13: 13.0.7
+  # GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c: rimraf allows ^14.0.3, but pnpm keeps
+  # the vulnerable 14.0.3. Drop this when rimraf moves on.
+  glob@^14: 14.0.6
   # oxfmt (through @rotki/eslint-config) pins the vulnerable 2.1.0. Drop this when it moves on.
   tinypool@2.1.0: 2.1.2
   # jsdom 28.1.0 (a test-tooling peer) allows undici ^7.21.0, but pnpm kept the
@@ -56,14 +63,14 @@ catalog:
   '@nuxt/kit': 4.7.0
   '@nuxt/test-utils': 4.4.0
   '@nuxtjs/i18n': 10.6.0
-  '@nuxtjs/robots': 7.0.2
-  '@nuxtjs/sitemap': 9.1.0
+  '@nuxtjs/robots': 7.1.0
+  '@nuxtjs/sitemap': 9.2.0
   '@pinia/nuxt': 1.0.3
   '@playwright/test': 1.65.1
   '@resvg/resvg-js': 2.6.2
-  '@rotki/eslint-config': 8.4.1
+  '@rotki/eslint-config': 8.5.0
   '@rotki/eslint-plugin': 1.10.1
-  '@rotki/ui-library': 3.4.0
+  '@rotki/ui-library': 3.5.1
   '@tailwindcss/vite': 4.3.5
   '@tsconfig/node24': 24.0.6
   '@types/braintree-web': 3.143.2
@@ -73,13 +80,13 @@ catalog:
   '@unhead/vue': 2.1.17
   '@vitejs/plugin-vue': 6.0.11
   '@vitest/coverage-v8': 5.1.1
-  '@vitest/istanbul-lib-coverage': 2.1.0
+  '@vitest/istanbul-lib-coverage': 2.1.1
   '@vue/test-utils': 2.6.0
   '@vue/tsconfig': 0.9.1
-  '@vueuse/core': 15.0.0
-  '@vueuse/math': 15.0.0
-  '@vueuse/nuxt': 15.0.0
-  '@vueuse/shared': 15.0.0
+  '@vueuse/core': 15.1.0
+  '@vueuse/math': 15.1.0
+  '@vueuse/nuxt': 15.1.0
+  '@vueuse/shared': 15.1.0
   '@wagmi/connectors': 8.2.4
   '@wagmi/core': 3.6.9
   '@walletconnect/universal-provider': 2.26.0
@@ -87,7 +94,7 @@ catalog:
   better-sqlite3: 13.2.0
   braintree-web: 3.148.0
   bumpp: 12.3.0
-  cac: 7.1.0
+  cac: 7.1.1
   consola: 3.4.2
   defu: 6.1.7
   eslint: 10.15.0
@@ -97,10 +104,10 @@ catalog:
   h3: 1.15.11
   happy-dom: 21.0.4
   husky: 9.1.7
-  lint-staged: 17.6.1
+  lint-staged: 17.6.2
   msw: 3.0.7
   nitropack: 2.14.0
-  npm-run-all2: 9.0.4
+  npm-run-all2: 9.1.0
   nuxt: 4.7.0
   nuxt-llms: 0.3.2
   ofetch: 1.5.1
@@ -120,7 +127,7 @@ catalog:
   tailwindcss: 4.3.5
   tsdown: 0.23.7
   typescript: 6.0.3
-  viem: 2.58.1
+  viem: 2.58.6
   vite: 8.3.8
   vite-plugin-vue-devtools: 8.2.1
   vite-ssg: 28.3.0

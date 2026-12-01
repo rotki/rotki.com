@@ -184,17 +184,17 @@ paint, even when the code is only needed further down the page.
   pages, or
 - one of the pages below goes over its budget.
 
-| Page                 | Initial JS budget (gzip) | Measured (2026-11) |
+| Page                 | Initial JS budget (gzip) | Measured (2026-12) |
 | -------------------- | ------------------------ | ------------------ |
-| `/`                  | 245 KB                   | 237 KB             |
-| `/products`          | 245 KB                   | 237 KB             |
-| `/pricing`           | 255 KB                   | 251 KB             |
-| `/download`          | 280 KB                   | 273 KB             |
-| `/integrations`      | 255 KB                   | 246 KB             |
-| `/integrations/aave` | 245 KB                   | 236 KB             |
-| `/compare`           | 255 KB                   | 247 KB             |
-| `/compare/koinly`    | 255 KB                   | 247 KB             |
-| `/features`          | 255 KB                   | 247 KB             |
+| `/`                  | 260 KB                   | 255 KB             |
+| `/products`          | 260 KB                   | 256 KB             |
+| `/pricing`           | 275 KB                   | 269 KB             |
+| `/download`          | 295 KB                   | 291 KB             |
+| `/integrations`      | 270 KB                   | 264 KB             |
+| `/integrations/aave` | 260 KB                   | 254 KB             |
+| `/compare`           | 270 KB                   | 266 KB             |
+| `/compare/koinly`    | 270 KB                   | 265 KB             |
+| `/features`          | 270 KB                   | 265 KB             |
 
 Those pages may also block their first paint on one stylesheet only (`entry.css`). A component
 that imports its own CSS gets a second `<link rel="stylesheet">`, which costs another round trip
@@ -203,7 +203,10 @@ before anything shows. Import such CSS in `app/assets/css/tailwind.css` instead.
 **Why these numbers.** Each budget is the page's size after the November 2026 trim plus 5 to 10 KB
 of room. The trim took the home page from 303 to 237 KB and its Lighthouse mobile score from 64
 to 76 on a local build (LCP 5.3 s to 4.4 s, total blocking time 255 ms to 109 ms). The budgets
-exist to keep that gain, not as a target to fill.
+exist to keep that gain, not as a target to fill. In December 2026 two dependency updates
+raised every page by about 19 KB without changing what loads: Nuxt 4.7 (about 5 KB of
+runtime) and `@rotki/ui-library` 3.5 (about 14 KB for the tailwind-variants 4 class merge
+engine). The budgets moved with them, keeping 4 to 6 KB of room.
 
 **When a page goes over.** The usual cause is a section below the first screen imported
 eagerly. Load it with `defineLazyHydrationComponent('visible', () => import('...'))` from
