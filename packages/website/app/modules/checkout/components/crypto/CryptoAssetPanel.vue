@@ -26,48 +26,50 @@ const labels = computed<CryptoPaymentLabels>(() => cryptoPaymentLabels(data));
 </script>
 
 <template>
-  <CheckoutPanel
-    labelled-by="crypto-asset-title"
-    data-testid="crypto-asset-panel"
-  >
-    <div class="flex items-center justify-between gap-4">
-      <h2
-        id="crypto-asset-title"
-        class="text-lg md:text-xl font-semibold text-rui-text"
-      >
-        {{ t('checkout_crypto.network_title') }}
-      </h2>
-      <RuiButton
-        :disabled="disabled"
-        variant="text"
-        color="primary"
-        data-testid="change-crypto-asset"
-        @click="showChangePaymentDialog = true"
-      >
-        {{ t('actions.change') }}
-      </RuiButton>
-    </div>
-    <div class="flex items-center gap-3">
-      <CryptoAssetIcon
-        :icon-url="data.iconUrl"
-        :name="labels.token"
-      />
-      <i18n-t
-        keypath="checkout_crypto.asset_on_network"
-        tag="span"
-      >
-        <template #token>
-          <strong class="font-medium">{{ labels.token }}</strong>
-        </template>
-        <template #network>
-          {{ labels.network }}
-        </template>
-      </i18n-t>
-    </div>
-  </CheckoutPanel>
+  <div>
+    <CheckoutPanel
+      labelled-by="crypto-asset-title"
+      data-testid="crypto-asset-panel"
+    >
+      <div class="flex items-center justify-between gap-4">
+        <h2
+          id="crypto-asset-title"
+          class="text-lg md:text-xl font-semibold text-rui-text"
+        >
+          {{ t('checkout_crypto.network_title') }}
+        </h2>
+        <RuiButton
+          :disabled="disabled"
+          variant="text"
+          color="primary"
+          data-testid="change-crypto-asset"
+          @click="showChangePaymentDialog = true"
+        >
+          {{ t('actions.change') }}
+        </RuiButton>
+      </div>
+      <div class="flex items-center gap-3">
+        <CryptoAssetIcon
+          :icon-url="data.iconUrl"
+          :name="labels.token"
+        />
+        <i18n-t
+          keypath="checkout_crypto.asset_on_network"
+          tag="span"
+        >
+          <template #token>
+            <strong class="font-medium">{{ labels.token }}</strong>
+          </template>
+          <template #network>
+            {{ labels.network }}
+          </template>
+        </i18n-t>
+      </div>
+    </CheckoutPanel>
 
-  <ChangeCryptoPayment
-    v-model="showChangePaymentDialog"
-    @change="emit('change')"
-  />
+    <ChangeCryptoPayment
+      v-model="showChangePaymentDialog"
+      @change="emit('change')"
+    />
+  </div>
 </template>

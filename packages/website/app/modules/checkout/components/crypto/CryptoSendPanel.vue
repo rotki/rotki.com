@@ -80,123 +80,125 @@ watch(processing, (busy) => {
 </script>
 
 <template>
-  <CheckoutPanel
-    labelled-by="crypto-send-title"
-    data-testid="crypto-payment-panel"
-  >
-    <h2
-      id="crypto-send-title"
-      class="text-lg md:text-xl font-semibold text-rui-text"
+  <div>
+    <CheckoutPanel
+      labelled-by="crypto-send-title"
+      data-testid="crypto-payment-panel"
     >
-      {{ t('checkout_crypto.send_step') }}
-    </h2>
-    <div
-      role="status"
-      class="flex items-center gap-2 px-4 py-3 rounded-rui-control bg-rui-primary-subtle text-sm text-rui-text"
-    >
-      <span
-        aria-hidden="true"
-        class="size-2 rounded-full bg-rui-primary"
-      />
-      {{ t('checkout_crypto.waiting') }}
-    </div>
-    <p
-      class="px-4 py-3 rounded-rui-control border border-rui-warning-border bg-rui-warning-subtle text-sm text-rui-warning-darker"
-      data-testid="crypto-exact-amount"
-    >
-      <strong class="font-semibold">{{ t('checkout_crypto.exact_amount', { amount: labels.amount, network: labels.network }) }}</strong>
-      {{ t('checkout_crypto.exact_amount_detail') }}
-    </p>
-
-    <div
-      v-if="!isBtc"
-      class="flex flex-col gap-3"
-    >
-      <!-- Connected wallet, next to the action that uses it. -->
+      <h2
+        id="crypto-send-title"
+        class="text-lg md:text-xl font-semibold text-rui-text"
+      >
+        {{ t('checkout_crypto.send_step') }}
+      </h2>
       <div
-        v-if="connected && address"
-        class="flex flex-col gap-2"
+        role="status"
+        class="flex items-center gap-2 px-4 py-3 rounded-rui-control bg-rui-primary-subtle text-sm text-rui-text"
       >
-        <WalletAccountSummary
-          :address="address"
-          :open="open"
+        <span
+          aria-hidden="true"
+          class="size-2 rounded-full bg-rui-primary"
         />
+        {{ t('checkout_crypto.waiting') }}
+      </div>
+      <p
+        class="px-4 py-3 rounded-rui-control border border-rui-warning-border bg-rui-warning-subtle text-sm text-rui-warning-darker"
+        data-testid="crypto-exact-amount"
+      >
+        <strong class="font-semibold">{{ t('checkout_crypto.exact_amount', { amount: labels.amount, network: labels.network }) }}</strong>
+        {{ t('checkout_crypto.exact_amount_detail') }}
+      </p>
 
-        <!-- Reserve a line so the balance never shifts the layout. -->
+      <div
+        v-if="!isBtc"
+        class="flex flex-col gap-3"
+      >
+        <!-- Connected wallet, next to the action that uses it. -->
         <div
-          v-if="isExpectedChain"
-          class="flex items-center gap-1.5 text-sm text-rui-text-secondary px-1 h-5"
+          v-if="connected && address"
+          class="flex flex-col gap-2"
         >
-          <RuiSkeletonLoader
-            v-if="balanceLoading"
-            class="w-36 h-4"
+          <WalletAccountSummary
+            :address="address"
+            :open="open"
           />
-          <template v-else-if="balance">
-            {{ t('subscription.crypto_payment.wallet_balance', { balance: formatTokenBalance(balance), currency: labels.token }) }}
-          </template>
+
+          <!-- Reserve a line so the balance never shifts the layout. -->
+          <div
+            v-if="isExpectedChain"
+            class="flex items-center gap-1.5 text-sm text-rui-text-secondary px-1 h-5"
+          >
+            <RuiSkeletonLoader
+              v-if="balanceLoading"
+              class="w-36 h-4"
+            />
+            <template v-else-if="balance">
+              {{ t('subscription.crypto_payment.wallet_balance', { balance: formatTokenBalance(balance), currency: labels.token }) }}
+            </template>
+          </div>
         </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+          <CryptoWalletActions
+            :connected="connected"
+            :is-expected-chain="isExpectedChain"
+            :pay-disabled="fundsStatus.tokenShortfall"
+            :processing="disabled || processing"
+            @connect="open()"
+            @pay="handlePay()"
+            @switch-network="handleSwitchNetwork()"
+          />
+          <span
+            v-if="!connected"
+            class="text-sm text-rui-text-secondary"
+          >
+            {{ t('checkout_crypto.wallet_hint') }}
+          </span>
+          <span
+            v-else-if="!isExpectedChain"
+            class="text-sm text-rui-text-secondary"
+            data-testid="crypto-switch-hint"
+          >
+            {{ t('checkout_crypto.switch_hint', { network: labels.network }) }}
+          </span>
+        </div>
+
+        <!-- Hard block: balance below the amount due -->
+        <RuiAlert
+          v-if="connected && isExpectedChain && fundsStatus.tokenShortfall"
+          type="error"
+        >
+          {{ t('subscription.crypto_payment.insufficient_funds', { currency: labels.token }) }}
+        </RuiAlert>
+
+        <!-- Soft warning: enough for the amount, maybe not for gas -->
+        <RuiAlert
+          v-else-if="connected && isExpectedChain && fundsStatus.gasShortfall"
+          type="warning"
+        >
+          {{ t('subscription.crypto_payment.insufficient_gas') }}
+        </RuiAlert>
       </div>
 
-      <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-        <CryptoWalletActions
-          :connected="connected"
-          :is-expected-chain="isExpectedChain"
-          :pay-disabled="fundsStatus.tokenShortfall"
-          :processing="disabled || processing"
-          @connect="open()"
-          @pay="handlePay()"
-          @switch-network="handleSwitchNetwork()"
+      <div :class="{ 'pt-4 border-t border-rui-divider': !isBtc }">
+        <CryptoPaymentDetails
+          :data="data"
+          :loading="disabled"
+          :wallet-open="isOpen"
+          :manual-only="isBtc"
         />
-        <span
-          v-if="!connected"
-          class="text-sm text-rui-text-secondary"
-        >
-          {{ t('checkout_crypto.wallet_hint') }}
-        </span>
-        <span
-          v-else-if="!isExpectedChain"
-          class="text-sm text-rui-text-secondary"
-          data-testid="crypto-switch-hint"
-        >
-          {{ t('checkout_crypto.switch_hint', { network: labels.network }) }}
-        </span>
       </div>
 
-      <!-- Hard block: balance below the amount due -->
-      <RuiAlert
-        v-if="connected && isExpectedChain && fundsStatus.tokenShortfall"
-        type="error"
-      >
-        {{ t('subscription.crypto_payment.insufficient_funds', { currency: labels.token }) }}
-      </RuiAlert>
+      <p class="text-sm text-rui-text-secondary">
+        {{ t('checkout_crypto.already_sent') }}
+      </p>
+    </CheckoutPanel>
 
-      <!-- Soft warning: enough for the amount, maybe not for gas -->
-      <RuiAlert
-        v-else-if="connected && isExpectedChain && fundsStatus.gasShortfall"
-        type="warning"
-      >
-        {{ t('subscription.crypto_payment.insufficient_gas') }}
-      </RuiAlert>
-    </div>
+    <ProcessingOverlay
+      :visible="processing"
+      :message="t('subscription.progress.payment_progress_message')"
+    />
 
-    <div :class="{ 'pt-4 border-t border-rui-divider': !isBtc }">
-      <CryptoPaymentDetails
-        :data="data"
-        :loading="disabled"
-        :wallet-open="isOpen"
-        :manual-only="isBtc"
-      />
-    </div>
-
-    <p class="text-sm text-rui-text-secondary">
-      {{ t('checkout_crypto.already_sent') }}
-    </p>
-  </CheckoutPanel>
-
-  <ProcessingOverlay
-    :visible="processing"
-    :message="t('subscription.progress.payment_progress_message')"
-  />
-
-  <WalletPickerDialog />
+    <WalletPickerDialog />
+  </div>
 </template>
