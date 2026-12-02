@@ -3,14 +3,10 @@ import { RuiButton, RuiIcon } from '@rotki/ui-library/components';
 import { set } from '@vueuse/shared';
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import CryptoSendPageSkeleton from '~/modules/checkout/components/crypto/CryptoSendPageSkeleton.vue';
 
-const { loading, showRetry, error, total } = defineProps<{
-  loading?: boolean;
+const { showRetry, error } = defineProps<{
   showRetry?: boolean;
   error?: string;
-  /** Amount due, for the skeleton's summary bar on phones. */
-  total?: string;
 }>();
 
 const emit = defineEmits<{
@@ -35,15 +31,7 @@ watch(() => error, (newError, oldError) => {
 </script>
 
 <template>
-  <CryptoSendPageSkeleton
-    v-if="loading"
-    :total="total"
-  />
-
-  <div
-    v-else
-    class="flex flex-col gap-4 justify-center w-full grow pt-8"
-  >
+  <div class="flex flex-col gap-4 justify-center w-full grow pt-8">
     <template v-if="showError">
       <div class="flex flex-col items-center justify-center mb-6">
         <RuiIcon

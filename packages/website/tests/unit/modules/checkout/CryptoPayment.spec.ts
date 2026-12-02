@@ -97,21 +97,25 @@ async function mountComponent() {
       stubs: {
         CheckoutLoadingOverlay: true,
         CryptoSendPage: true,
+        CryptoSendPageSkeleton: true,
         CryptoPaymentActions: true,
       },
     },
   });
 }
 
-describe('cryptoPayment.vue redirect on failure', () => {
+describe('cryptoPayment.vue', () => {
   beforeEach(() => {
     set(error, undefined);
     set(paymentData, undefined);
+    set(checkoutLoading, false);
     navigateTo.mockClear();
     setError.mockClear();
     clearError.mockClear();
+    setLoading.mockClear();
     ensureInitialized.mockReset();
     createPayment.mockReset();
+    cancelPayment.mockReset();
   });
 
   it('keeps the user on the page and shows the error when the crypto payment API returns 400', async () => {
@@ -135,19 +139,6 @@ describe('cryptoPayment.vue redirect on failure', () => {
     expect(get(error)).toBeUndefined();
     expect(navigateTo).toHaveBeenCalledWith('/products');
   });
-});
-
-describe('cryptoPayment.vue loading states', () => {
-  beforeEach(() => {
-    set(error, undefined);
-    set(paymentData, undefined);
-    set(checkoutLoading, false);
-    navigateTo.mockClear();
-    setLoading.mockClear();
-    ensureInitialized.mockReset();
-    createPayment.mockReset();
-    cancelPayment.mockReset();
-  });
 
   it('shows only the skeleton while the payment is first created', async () => {
     ensureInitialized.mockResolvedValue(true);
@@ -159,7 +150,8 @@ describe('cryptoPayment.vue loading states', () => {
     const wrapper = await mountComponent();
 
     expect(get(checkoutLoading)).toBe(true);
-    expect(wrapper.findComponent({ name: 'CryptoPaymentActions' }).props('loading')).toBe(true);
+    expect(wrapper.findComponent({ name: 'CryptoSendPageSkeleton' }).exists()).toBe(true);
+    expect(wrapper.findComponent({ name: 'CryptoPaymentActions' }).exists()).toBe(false);
     expect(wrapper.findComponent({ name: 'CheckoutLoadingOverlay' }).props('loading')).toBe(false);
 
     finish(err(rejected('Invalid plan')));
@@ -179,7 +171,7 @@ describe('cryptoPayment.vue loading states', () => {
     await nextTick();
 
     expect(get(checkoutLoading)).toBe(true);
-    expect(actions.props('loading')).toBe(false);
+    expect(wrapper.findComponent({ name: 'CryptoSendPageSkeleton' }).exists()).toBe(false);
     expect(wrapper.findComponent({ name: 'CheckoutLoadingOverlay' }).props('loading')).toBe(true);
 
     finish(err(rejected('Cancel failed')));

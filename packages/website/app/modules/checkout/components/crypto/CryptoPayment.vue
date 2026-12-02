@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { SelectedPlan } from '@rotki/card-payment-common/schemas/plans';
 import CheckoutAlert from '@rotki/checkout-ui/components/CheckoutAlert.vue';
-import { useOrderTotals } from '@rotki/checkout-ui/composables/order-totals';
 import { CheckoutPaymentMethods } from '@rotki/sigil';
 import { get, set } from '@vueuse/shared';
 import { computed, onMounted, ref } from 'vue';
@@ -10,6 +9,7 @@ import { navigateTo } from '#app';
 import CheckoutLoadingOverlay from '~/modules/checkout/components/common/CheckoutLoadingOverlay.vue';
 import CryptoPaymentActions from '~/modules/checkout/components/crypto/CryptoPaymentActions.vue';
 import CryptoSendPage from '~/modules/checkout/components/crypto/CryptoSendPage.vue';
+import CryptoSendPageSkeleton from '~/modules/checkout/components/crypto/CryptoSendPageSkeleton.vue';
 import { useCheckout } from '~/modules/checkout/composables/use-checkout';
 import { useCryptoPaymentFlow } from '~/modules/checkout/composables/use-crypto-payment-flow';
 import { paymentFailureMessage } from '~/modules/checkout/utils/payment-failure';
@@ -53,13 +53,6 @@ const loading = computed<boolean>(() => get(checkoutLoading) || get(flowLoading)
 
 /** The skeleton covers the first load; the overlay only covers work after it, so the two never show together. */
 const overlayLoading = computed<boolean>(() => get(loading) && get(initialized));
-
-/** Known before the payment exists, so the skeleton's summary bar already shows the amount due. */
-const { total } = useOrderTotals({
-  plan: () => get(selectedPlan),
-  breakdown: () => get(breakdown),
-  upgrade: () => !!get(upgradeSubId),
-});
 
 function handleWeb3Error({ title, message }: { title: string; message: string }): void {
   setError(title, message, CheckoutPaymentMethods.CRYPTO);
@@ -205,10 +198,15 @@ onMounted(async () => {
     </template>
   </CryptoSendPage>
 
+  <CryptoSendPageSkeleton
+    v-else-if="!initialized"
+    :plan="selectedPlan"
+    :breakdown="breakdown"
+    :upgrade-sub-id="upgradeSubId"
+  />
+
   <CryptoPaymentActions
     v-else
-    :loading="!initialized"
-    :total="total"
     :error="error?.message"
     @back="handleCancelAndGoBack()"
   />
