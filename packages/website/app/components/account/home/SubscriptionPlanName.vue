@@ -24,10 +24,11 @@ const isUpgradeAvailable = computed<boolean>(() => !get(isUpgradePending) && can
 </script>
 
 <template>
-  <div class="flex items-center gap-2">
+  <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
     <span>{{ planName }}</span>
     <RuiChip
       v-if="isUpgradePending"
+      class="shrink-0"
       size="sm"
       variant="tonal"
       color="warning"
@@ -42,6 +43,7 @@ const isUpgradeAvailable = computed<boolean>(() => !get(isUpgradePending) && can
     </RuiChip>
     <RuiChip
       v-else-if="isUpgradeAvailable"
+      class="shrink-0"
       size="sm"
       variant="tonal"
       color="primary"

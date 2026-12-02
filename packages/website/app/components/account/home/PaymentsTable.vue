@@ -27,7 +27,7 @@ const { pending } = defineProps<{
 }>();
 
 const { t } = useI18n({ useScope: 'global' });
-const { isMdAndDown } = useBreakpoint();
+const { isXlAndDown } = useBreakpoint();
 
 /** A payment with its method as shown, so the column sorts the way it reads. */
 type PaymentRow = UserPayment & { method: string };
@@ -68,9 +68,12 @@ const columns: DataTableColumn<PaymentRow>[] = [{
   align: 'end',
 }];
 
-/** Phones see three columns at once, so the amount and the invoice come right after the date. */
+/**
+ * The full table needs about 720 px, which the account column only has from 1280 px up.
+ * Narrower, the amount and the invoice come right after the date and the rest scrolls sideways.
+ */
 const headers = computed<DataTableColumn<PaymentRow>[]>(() =>
-  get(isMdAndDown) ? orderColumns(columns, ['paidAt', 'eurAmount', 'actions']) : columns,
+  get(isXlAndDown) ? orderColumns(columns, ['paidAt', 'eurAmount', 'actions']) : columns,
 );
 
 const rows = computed<PaymentRow[]>(() => get(userPayments).map(payment => ({

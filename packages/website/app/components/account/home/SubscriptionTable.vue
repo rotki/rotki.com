@@ -27,7 +27,7 @@ const { folded = false } = defineProps<{
 }>();
 
 const { n, t } = useI18n({ useScope: 'global' });
-const { isMdAndDown } = useBreakpoint();
+const { isXlAndDown } = useBreakpoint();
 const sort = ref<DataTableSortColumn<UserSubscription>>({
   column: 'createdDate',
   direction: 'desc',
@@ -48,10 +48,13 @@ const renewableSubscriptions = computed<UserSubscription[]>(() =>
   get(userSubscriptions).filter(({ actions }) => actions.includes('renew')),
 );
 
-/** Phones see two columns at once, so what can be done comes right after the plan. */
+/**
+ * The full table needs about 800 px, which the account column only has from 1280 px up.
+ * Narrower, what can be done comes right after the plan and the rest scrolls sideways.
+ */
 const headers = computed<DataTableColumn<UserSubscription>[]>(() => {
   const columns = getSubscriptionTableHeaders(t);
-  return get(isMdAndDown) ? orderColumns(columns, ['planName', 'actions', 'status']) : columns;
+  return get(isXlAndDown) ? orderColumns(columns, ['planName', 'actions', 'status']) : columns;
 });
 
 const { modelPagination, tableProps } = useAccountTable(userSubscriptions);
