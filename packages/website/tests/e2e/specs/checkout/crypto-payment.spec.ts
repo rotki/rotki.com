@@ -19,6 +19,16 @@ test.describe('new crypto payment', () => {
     await page.waitForURL('**/checkout/pay/card?planId=3&discountCode=AUTUMN');
   });
 
+  test('a referral code remembered from a share link goes along to the card page', async ({ page }) => {
+    await page.route('**/checkout/pay/card?**', async route => route.fulfill({ body: '<title>card</title>', contentType: 'text/html' }));
+
+    await page.goto('/products?ref=FRIEND10');
+    await expect.poll(async () => (await page.context().cookies()).find(cookie => cookie.name === 'referral_code')?.value).toBe('FRIEND10');
+    await page.goto('/checkout/pay/method?planId=3');
+
+    await page.waitForURL('**/checkout/pay/card?planId=3&ref=FRIEND10');
+  });
+
   test('pays with ETH from an injected wallet and lands on the pending success page', async ({ backend, chain, page, wallet }) => {
     await page.goto('/checkout/pay/request-crypto?planId=3');
 

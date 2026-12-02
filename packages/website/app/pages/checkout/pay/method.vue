@@ -8,7 +8,7 @@ import { definePageMeta } from '#app/composables/pages';
 import { useSigilEvents } from '~/composables/chronicling/use-sigil-events';
 import { usePageSeoNoIndex } from '~/composables/use-page-seo';
 import { useCheckout } from '~/modules/checkout/composables/use-checkout';
-import { useSubscriptionIdParam } from '~/modules/checkout/composables/use-plan-params';
+import { useReferralCodeParam, useSubscriptionIdParam } from '~/modules/checkout/composables/use-plan-params';
 import { useMainStore } from '~/store';
 
 /*
@@ -35,6 +35,7 @@ const { braintreePaymentEnabled } = storeToRefs(store);
 const { chronicle } = useSigilEvents();
 const checkout = useCheckout();
 const { subscriptionId } = useSubscriptionIdParam();
+const { referralCode } = useReferralCodeParam();
 
 await store.fetchBraintreePaymentAvailability();
 
@@ -63,9 +64,11 @@ onMounted(async () => {
     discount: discountType,
   });
 
-  // Replaced, so the browser's back button skips this page. The card page is a separate app, hence the full load.
+  /* Replaced, so the browser's back button skips this page. The card page is a separate app, hence the full load.
+     It reads the referral code only from the URL, so a code remembered from a share link goes along as `ref`. */
   const path = paymentPagePath();
-  const { href } = router.resolve({ path, query: route.query });
+  const ref = get(referralCode);
+  const { href } = router.resolve({ path, query: ref ? { ...route.query, ref } : route.query });
   await navigateTo(href, { external: path === '/checkout/pay/card', replace: true });
 });
 </script>
