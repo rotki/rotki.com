@@ -3,7 +3,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { get, set } from '@vueuse/shared';
 import { err, type Result } from 'plainfp/result';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { nextTick, ref } from 'vue';
 import CryptoPayment from '~/modules/checkout/components/crypto/CryptoPayment.vue';
 import { type PaymentFailure, rejected } from '~/modules/checkout/utils/payment-failure';
 
@@ -22,25 +22,34 @@ const SELECTED_PLAN = { planId: 1, months: 1, priceInEur: '10', price: '10' };
 const {
   error,
   paymentData,
+  checkoutLoading,
   ensureInitialized,
   createPayment,
+  cancelPayment,
   setError,
   clearError,
+  setLoading,
   navigateTo,
 } = await vi.hoisted(async () => {
   const { ref } = await import('vue');
   const { set } = await import('@vueuse/shared');
   const error = ref<CheckoutError>();
+  const checkoutLoading = ref<boolean>(false);
   return {
     error,
     paymentData: ref<unknown>(),
+    checkoutLoading,
     ensureInitialized: vi.fn<() => Promise<boolean>>(),
     createPayment: vi.fn<() => Promise<Result<CryptoPaymentData, PaymentFailure>>>(),
+    cancelPayment: vi.fn<() => Promise<Result<void, PaymentFailure>>>(),
     setError: vi.fn((title: string, message: string) => {
       set(error, { title, message });
     }),
     clearError: vi.fn(() => {
       set(error, undefined);
+    }),
+    setLoading: vi.fn((value: boolean) => {
+      set(checkoutLoading, value);
     }),
     navigateTo: vi.fn(),
   };
@@ -50,7 +59,7 @@ mockNuxtImport('navigateTo', () => navigateTo);
 
 vi.mock('~/modules/checkout/composables/use-checkout', () => ({
   useCheckout: () => ({
-    loading: ref(false),
+    loading: checkoutLoading,
     error,
     selectedPlan: ref(SELECTED_PLAN),
     breakdown: ref(undefined),
@@ -63,7 +72,7 @@ vi.mock('~/modules/checkout/composables/use-checkout', () => ({
     planId: ref(1),
     clearError,
     setError,
-    setLoading: vi.fn(),
+    setLoading,
     applyDiscount: vi.fn(),
     ensureInitialized,
     switchPlan: vi.fn(),
@@ -76,7 +85,7 @@ vi.mock('~/modules/checkout/composables/use-crypto-payment-flow', () => ({
     loading: ref(false),
     createPayment,
     switchPlan: vi.fn(),
-    cancelPayment: vi.fn(),
+    cancelPayment,
     markTransactionStarted: vi.fn(),
     reset: vi.fn(),
   }),
@@ -125,5 +134,54 @@ describe('cryptoPayment.vue redirect on failure', () => {
 
     expect(get(error)).toBeUndefined();
     expect(navigateTo).toHaveBeenCalledWith('/products');
+  });
+});
+
+describe('cryptoPayment.vue loading states', () => {
+  beforeEach(() => {
+    set(error, undefined);
+    set(paymentData, undefined);
+    set(checkoutLoading, false);
+    navigateTo.mockClear();
+    setLoading.mockClear();
+    ensureInitialized.mockReset();
+    createPayment.mockReset();
+    cancelPayment.mockReset();
+  });
+
+  it('shows only the skeleton while the payment is first created', async () => {
+    ensureInitialized.mockResolvedValue(true);
+    let finish: (value: Result<CryptoPaymentData, PaymentFailure>) => void = () => {};
+    createPayment.mockReturnValue(new Promise((resolve) => {
+      finish = resolve;
+    }));
+
+    const wrapper = await mountComponent();
+
+    expect(get(checkoutLoading)).toBe(true);
+    expect(wrapper.findComponent({ name: 'CryptoPaymentActions' }).props('loading')).toBe(true);
+    expect(wrapper.findComponent({ name: 'CheckoutLoadingOverlay' }).props('loading')).toBe(false);
+
+    finish(err(rejected('Invalid plan')));
+  });
+
+  it('covers a cancel from the error screen with the overlay, not the skeleton', async () => {
+    ensureInitialized.mockResolvedValue(true);
+    createPayment.mockResolvedValue(err(rejected('Invalid plan')));
+    let finish: (value: Result<void, PaymentFailure>) => void = () => {};
+    cancelPayment.mockReturnValue(new Promise((resolve) => {
+      finish = resolve;
+    }));
+
+    const wrapper = await mountComponent();
+    const actions = wrapper.findComponent({ name: 'CryptoPaymentActions' });
+    actions.vm.$emit('back');
+    await nextTick();
+
+    expect(get(checkoutLoading)).toBe(true);
+    expect(actions.props('loading')).toBe(false);
+    expect(wrapper.findComponent({ name: 'CheckoutLoadingOverlay' }).props('loading')).toBe(true);
+
+    finish(err(rejected('Cancel failed')));
   });
 });

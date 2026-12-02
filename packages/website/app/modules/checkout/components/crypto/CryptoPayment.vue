@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SelectedPlan } from '@rotki/card-payment-common/schemas/plans';
 import CheckoutAlert from '@rotki/checkout-ui/components/CheckoutAlert.vue';
+import { useOrderTotals } from '@rotki/checkout-ui/composables/order-totals';
 import { CheckoutPaymentMethods } from '@rotki/sigil';
 import { get, set } from '@vueuse/shared';
 import { computed, onMounted, ref } from 'vue';
@@ -49,6 +50,16 @@ const {
 const initialized = ref<boolean>(false);
 
 const loading = computed<boolean>(() => get(checkoutLoading) || get(flowLoading));
+
+/** The skeleton covers the first load; the overlay only covers work after it, so the two never show together. */
+const overlayLoading = computed<boolean>(() => get(loading) && get(initialized));
+
+/** Known before the payment exists, so the skeleton's summary bar already shows the amount due. */
+const { total } = useOrderTotals({
+  plan: () => get(selectedPlan),
+  breakdown: () => get(breakdown),
+  upgrade: () => !!get(upgradeSubId),
+});
 
 function handleWeb3Error({ title, message }: { title: string; message: string }): void {
   setError(title, message, CheckoutPaymentMethods.CRYPTO);
@@ -196,10 +207,11 @@ onMounted(async () => {
 
   <CryptoPaymentActions
     v-else
-    :loading="loading || !initialized"
+    :loading="!initialized"
+    :total="total"
     :error="error?.message"
     @back="handleCancelAndGoBack()"
   />
 
-  <CheckoutLoadingOverlay :loading="loading" />
+  <CheckoutLoadingOverlay :loading="overlayLoading" />
 </template>
