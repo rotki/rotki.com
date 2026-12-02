@@ -1,6 +1,6 @@
 {
   "name": "@rotki/checkout-ui",
-  "version": "2026.10.0",
+  "version": "2026.12.0",
   "private": true,
   "description": "Checkout components and composables shared by the rotki.com website and the card payment app",
   "type": "module",
