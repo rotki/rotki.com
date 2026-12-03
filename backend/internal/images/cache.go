@@ -83,6 +83,23 @@ func NewCacheManager(dir string, redis *cache.Redis, logger *slog.Logger) *Cache
 	}
 }
 
+// PrepareCacheDir creates dir if needed and checks the process can write to it,
+// since MkdirAll succeeds on an existing directory it cannot write to.
+func PrepareCacheDir(dir string) error {
+	if err := os.MkdirAll(dir, dirPermissions); err != nil {
+		return fmt.Errorf("create image cache directory: %w", err)
+	}
+	probe, err := os.CreateTemp(dir, ".write-probe-*")
+	if err != nil {
+		return fmt.Errorf("image cache directory is not writable: %w", err)
+	}
+	_ = probe.Close()
+	if err := os.Remove(probe.Name()); err != nil {
+		return fmt.Errorf("remove image cache write probe: %w", err)
+	}
+	return nil
+}
+
 // metadataKey returns the Redis key for image metadata.
 func (m *CacheManager) metadataKey(url string) string {
 	return nft.ImageCacheKey(url) + ":metadata"

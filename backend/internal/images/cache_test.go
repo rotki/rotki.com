@@ -215,3 +215,33 @@ func TestHashFilename_DifferentURLs(t *testing.T) {
 		t.Error("expected different filenames for different URLs")
 	}
 }
+
+func TestPrepareCacheDir_CreatesDirAndRemovesProbe(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "nested", "image-cache")
+
+	if err := PrepareCacheDir(dir); err != nil {
+		t.Fatalf("PrepareCacheDir: %v", err)
+	}
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("read cache dir: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("expected an empty cache dir, found %d entries (probe left behind?)", len(entries))
+	}
+}
+
+func TestPrepareCacheDir_FailsOnReadOnlyDir(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root bypasses directory permissions")
+	}
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o500); err != nil { //nolint:gosec // G302: read-only directory is the case under test
+		t.Fatalf("chmod: %v", err)
+	}
+
+	if err := PrepareCacheDir(dir); err == nil {
+		t.Error("expected an error for a directory the process cannot write to")
+	}
+}

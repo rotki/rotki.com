@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/rotki/rotki.com/backend/internal/config"
+	"github.com/rotki/rotki.com/backend/internal/images"
 	"github.com/rotki/rotki.com/backend/internal/memlimit"
 	"github.com/rotki/rotki.com/backend/internal/server"
 	"github.com/rotki/rotki.com/backend/internal/version"
@@ -54,9 +55,9 @@ func main() {
 		}
 	}
 
-	// Ensure image cache directory exists
-	if err := os.MkdirAll(cfg.ImageCacheDir, 0o755); err != nil { //nolint:gosec // G301: cache dir, 0755 is standard
-		logger.Error("failed to create image cache directory", "path", cfg.ImageCacheDir, "error", err)
+	// Ensure the image cache directory exists and is writable
+	if err := images.PrepareCacheDir(cfg.ImageCacheDir); err != nil {
+		logger.Error("image cache directory unusable", "path", cfg.ImageCacheDir, "error", err)
 		os.Exit(1)
 	}
 
