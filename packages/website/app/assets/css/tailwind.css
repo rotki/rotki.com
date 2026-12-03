@@ -94,8 +94,13 @@
   contain-intrinsic-size: auto 800px;
 }
 
+/*
+ * The build lowers `light-dark()` (in the ALTCHA widget's styles) to variables that only a
+ * `color-scheme` declaration defines. Without one, those colors are dropped in production.
+ */
 html {
   overflow-y: scroll;
+  color-scheme: light;
 }
 
 [id='__nuxt'] {
