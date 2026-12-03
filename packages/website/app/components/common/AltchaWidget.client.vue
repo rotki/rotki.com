@@ -21,8 +21,14 @@ interface StateChangeDetail {
 /** The widget fetches the challenge without a timeout, so a submit waits at most this long. */
 const TAKE_TIMEOUT_MS = 30_000;
 
+/** The widget mounts right after its element is defined, so no `load` event by then means it failed. */
+const MOUNT_TIMEOUT_MS = 5_000;
+
 /** Form events that start solving: a field getting focus, and typing or autofill changing it. */
 const START_EVENTS = ['focusin', 'input', 'change'] as const;
+
+/** States after which a start event starts a new solve. */
+const RESTARTABLE_STATES = new Set<string>(['unverified', 'expired', 'error']);
 
 /**
  * Read before the widget mounts, unlike `configure()`: no interaction data is collected, no
@@ -50,11 +56,17 @@ let markLoaded: (() => void) | undefined;
 let startPending = false;
 /** No solve is running or done, so a start event starts one. */
 let idle = true;
+/**
+ * A solve was started and has not finished. Set as soon as `verify` is called, since the
+ * widget reports `verifying` only a few microtasks later.
+ */
+let solving = false;
 
 function onStateChange(event: Event): void {
   const { state, payload: solved } = (event as CustomEvent<StateChangeDetail>).detail;
-  idle = state === 'unverified';
-  if (state === 'verifying')
+  idle = RESTARTABLE_STATES.has(state);
+  solving = state === 'verifying';
+  if (solving)
     return;
   const result = state === 'verified' ? solved : undefined;
   payload = result;
@@ -69,15 +81,32 @@ function onLoad(): void {
 /** Runs a solve in the background; its result arrives through `statechange`. */
 function verify(element: AltchaWidgetElement): void {
   idle = false;
+  solving = true;
   element.verify().catch((error: unknown) => {
+    solving = false;
     logger.error('ALTCHA verification failed:', error);
   });
 }
 
+/** Resolves true when the widget mounts, or false if it has not after MOUNT_TIMEOUT_MS. */
+async function waitForMount(mounted: Promise<void>): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(resolve, MOUNT_TIMEOUT_MS, false);
+  });
+  try {
+    return await Promise.race([mounted.then(() => true), timeout]);
+  }
+  finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
- * Starts solving on the form's first focus or input. This replaces the widget's own
- * `auto="onfocus"`, which misses two cases: a field that already had focus when the widget
- * loaded (the autofocused username), and autofill, which fills fields without focusing them.
+ * Starts solving on the form's first focus or input, and again after a reset, expiry or
+ * error. This replaces the widget's own `auto="onfocus"`, which misses focus that came before
+ * the widget loaded (the autofocused username) and autofill, which fills fields without
+ * focusing them.
  */
 function startSolving(): void {
   const element = get(widget);
@@ -101,14 +130,14 @@ async function load(): Promise<boolean> {
     ]);
     globalThis.$altcha.algorithms.set('PBKDF2/SHA-256', () => new Pbkdf2Worker());
     await customElements.whenDefined('altcha-widget');
-    if (!loaded)
-      await widgetLoaded;
+    if (!loaded && !(await waitForMount(widgetLoaded)))
+      throw new Error('The widget did not mount');
   }
   catch (error) {
     logger.error('Failed to load ALTCHA:', error);
     return false;
   }
-  if (startPending || (form && form.contains(document.activeElement)))
+  if (startPending || form?.contains(document.activeElement))
     startSolving();
   return true;
 }
@@ -145,7 +174,7 @@ async function take(): Promise<string | undefined> {
   if (!solved) {
     const solution = nextSolution();
     // A solve that focus or input started is waited for, not restarted
-    if (element.getState() !== 'verifying')
+    if (!solving)
       verify(element);
     solved = await solution;
   }
