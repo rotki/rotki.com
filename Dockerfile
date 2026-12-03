@@ -45,7 +45,8 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     -ldflags "-s -w \
       -X github.com/rotki/rotki.com/backend/internal/version.Version=${VERSION} \
       -X github.com/rotki/rotki.com/backend/internal/version.GitSHA=${GIT_SHA}" \
-    -o /server ./cmd/server
+    -o /server ./cmd/server && \
+    mkdir -p /image-cache
 
 # Stage 3: Production — single binary + static files (no OS, no shell)
 FROM scratch
@@ -67,6 +68,12 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}"
 COPY --from=backend /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=backend /server /server
 COPY --from=frontend /build/.output/public /dist
+# Created in the backend stage because scratch has no shell to create it
+COPY --from=backend --chown=65532:65532 /image-cache /image-cache
+
+# Run as an unprivileged user; the image cache is the only path the server writes
+ENV IMAGE_CACHE_DIR=/image-cache
+USER 65532:65532
 
 EXPOSE 4000
 
