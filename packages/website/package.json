@@ -42,6 +42,7 @@
     "@wagmi/connectors": "catalog:",
     "@wagmi/core": "catalog:",
     "@walletconnect/universal-provider": "catalog:",
+    "altcha": "catalog:",
     "better-sqlite3": "catalog:",
     "braintree-web": "catalog:",
     "consola": "catalog:",

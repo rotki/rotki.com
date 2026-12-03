@@ -2,11 +2,13 @@
 import { LoginFailedReasons, SigilEvents } from '@rotki/sigil';
 import { RuiAlert, RuiButton, RuiRevealableTextField, RuiTextField } from '@rotki/ui-library/components';
 import { get, set } from '@vueuse/shared';
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { z } from 'zod';
 import { navigateTo, useRoute } from '#app';
+import { ClientOnly } from '#components';
 import AuthShell from '~/components/account/AuthShell.vue';
+import AltchaWidget from '~/components/common/AltchaWidget.client.vue';
 import ButtonLink from '~/components/common/ButtonLink.vue';
 import { useSigilEvents } from '~/composables/chronicling/use-sigil-events';
 import { useFormRules } from '~/composables/use-form-rules';
@@ -22,6 +24,7 @@ const error = ref<string>('');
 const hadError = ref<boolean>(false);
 /** Focusing a field clears only this marking; the alert keeps its text so the form below it does not move. */
 const fieldsMarked = ref<boolean>(false);
+const captcha = useTemplateRef<InstanceType<typeof AltchaWidget>>('captcha');
 
 const { t } = useI18n({ useScope: 'global' });
 
@@ -63,6 +66,7 @@ async function performLogin(): Promise<void> {
     await login({
       username: get(username),
       password: get(password),
+      captcha: await get(captcha)?.take(),
     }),
   );
   set(loading, false);
@@ -127,6 +131,12 @@ async function performLogin(): Promise<void> {
         >
           {{ t('auth.login.forgot_password') }}
         </ButtonLink>
+      </div>
+
+      <div class="mb-6 min-h-16">
+        <ClientOnly>
+          <AltchaWidget ref="captcha" />
+        </ClientOnly>
       </div>
 
       <!-- Grows from zero height so the button below slides down instead of jumping -->

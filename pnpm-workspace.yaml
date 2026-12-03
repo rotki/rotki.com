@@ -90,6 +90,7 @@ catalog:
   '@wagmi/connectors': 8.2.4
   '@wagmi/core': 3.6.9
   '@walletconnect/universal-provider': 2.26.0
+  altcha: 3.7.0
   ast-v8-to-istanbul: 1.0.8
   better-sqlite3: 13.2.0
   braintree-web: 3.148.0

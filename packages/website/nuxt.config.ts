@@ -197,6 +197,13 @@ export default defineNuxtConfig({
     '~/assets/css/tailwind.css',
   ],
 
+  vue: {
+    compilerOptions: {
+      // The ALTCHA widget (components/common/AltchaWidget.client.vue) is a web component
+      isCustomElement: tag => tag === 'altcha-widget',
+    },
+  },
+
   site: { url: 'https://rotki.com' },
   runtimeConfig: {
     public: {

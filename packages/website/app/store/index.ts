@@ -178,8 +178,8 @@ export const useMainStore = defineStore('main', () => {
     }
   });
 
-  const login = async ({ password, username }: LoginCredentials): Promise<string> => {
-    const errorMessage = await authApi.login({ password, username });
+  const login = async (credentials: LoginCredentials): Promise<string> => {
+    const errorMessage = await authApi.login(credentials);
     if (!errorMessage) {
       await getAccount();
     }

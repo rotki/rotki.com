@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { ALTCHA_ERROR, captchaSignature, mockAltchaChallenge } from '../../support/altcha';
 import { defaultAccount } from '../../support/backend-data';
 import { waitForHydration } from '../../support/hydration';
 import { FAKE_CAPTCHA_TOKEN, installFakeRecaptcha, passCaptcha } from '../../support/recaptcha';
@@ -7,6 +8,7 @@ import { test } from '../../support/test';
 async function mockSignedOut(page: Page): Promise<void> {
   await page.route('**/webapi/csrf/**', async route => route.fulfill({ json: { detail: 'CSRF cookie set' } }));
   await page.route('**/webapi/account/', async route => route.fulfill({ status: 401, json: { message: 'Not authenticated' } }));
+  await mockAltchaChallenge(page);
 }
 
 /** The page content without the site header, which has its own "Sign in" link. */
@@ -92,6 +94,40 @@ test.describe('sign in', () => {
     await expect(username).not.toHaveAttribute('aria-invalid', 'true');
     await expect(alert).toContainText('Unable to log in with provided credentials.');
     expect(await submit.boundingBox()).toEqual(before);
+  });
+
+  test('sends a solved captcha without a click, and a new one for each attempt', async ({ page }) => {
+    const signatures: (string | undefined)[] = [];
+    await page.route('**/webapi/login/', async (route) => {
+      signatures.push(captchaSignature(route.request().postDataJSON().captcha));
+      await route.fulfill({ status: 400, json: { message: 'Unable to log in with provided credentials.' } });
+    });
+    await page.goto('/login');
+    await waitForHydration(page);
+
+    const password = page.locator('input#password').first();
+    await page.locator('input#username').first().fill('testuser');
+    await password.fill('wrong-password');
+    await password.press('Enter');
+    await expect(main(page).getByRole('alert')).toContainText('Unable to log in with provided credentials.');
+    await password.press('Enter');
+
+    await expect.poll(() => signatures.length).toBe(2);
+    expect(signatures[0]).toBeTruthy();
+    expect(signatures[1]).toBeTruthy();
+    expect(signatures[1]).not.toBe(signatures[0]);
+  });
+
+  test('shows the error when the backend rejects the captcha', async ({ page }) => {
+    await page.route('**/webapi/login/', async route => route.fulfill({ status: 400, json: { message: { captcha: [ALTCHA_ERROR] } } }));
+    await page.goto('/login');
+    await waitForHydration(page);
+
+    await page.locator('input#username').first().fill('testuser');
+    await page.locator('input#password').first().fill('p455w0rD');
+    await main(page).getByRole('button', { name: 'Sign in' }).click();
+
+    await expect(main(page).getByRole('alert')).toContainText(ALTCHA_ERROR);
   });
 
   test('goes to the subscription page after signing in', async ({ page }) => {
