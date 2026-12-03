@@ -232,6 +232,17 @@ func TestPrepareCacheDir_CreatesDirAndRemovesProbe(t *testing.T) {
 	}
 }
 
+func TestPrepareCacheDir_FailsWhenDirCannotBeCreated(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+
+	if err := PrepareCacheDir(filepath.Join(file, "image-cache")); err == nil {
+		t.Error("expected an error when the cache path is under a regular file")
+	}
+}
+
 func TestPrepareCacheDir_FailsOnReadOnlyDir(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root bypasses directory permissions")
