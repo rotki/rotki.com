@@ -118,6 +118,50 @@ test.describe('sign in', () => {
     expect(signatures[1]).not.toBe(signatures[0]);
   });
 
+  test('solves the captcha before submit when a password manager fills the form', async ({ page }) => {
+    await page.goto('/login');
+    await waitForHydration(page);
+
+    // Autofill sets the values and fires input and change, without moving focus off the autofocused field
+    await page.evaluate(() => {
+      for (const [id, value] of [['username', 'testuser'], ['password', 'p455w0rD']] as const) {
+        const input = document.querySelector<HTMLInputElement>(`input#${id}`);
+        if (!input)
+          continue;
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+
+    await expect(page.locator('altcha-widget').getByText('Verified')).toBeVisible();
+  });
+
+  test('shows the captcha as verified while signing in, and a new one after a failure', async ({ page }) => {
+    let answer: (() => void) | undefined;
+    await page.route('**/webapi/login/', async (route) => {
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      await route.fulfill({ status: 400, json: { message: 'Unable to log in with provided credentials.' } });
+    });
+    await page.goto('/login');
+    await waitForHydration(page);
+
+    const widget = page.locator('altcha-widget');
+    await page.locator('input#username').first().fill('testuser');
+    await page.locator('input#password').first().fill('wrong-password');
+    await expect(widget.getByText('Verified')).toBeVisible();
+    await main(page).getByRole('button', { name: 'Sign in' }).click();
+
+    await expect.poll(() => answer).toBeDefined();
+    await expect(widget.getByText('Verified')).toBeVisible();
+    answer?.();
+
+    await expect(main(page).getByRole('alert')).toContainText('Unable to log in with provided credentials.');
+    await expect(widget.getByText('I’m not a robot')).toBeVisible();
+  });
+
   test('shows the error when the backend rejects the captcha', async ({ page }) => {
     await page.route('**/webapi/login/', async route => route.fulfill({ status: 400, json: { message: { captcha: [ALTCHA_ERROR] } } }));
     await page.goto('/login');

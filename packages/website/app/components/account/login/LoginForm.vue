@@ -80,6 +80,8 @@ async function performLogin(): Promise<void> {
       await navigateTo('/home/subscription');
   }
   else {
+    // The captcha sent with this attempt is used up
+    get(captcha)?.reset();
     chronicle(SigilEvents.LOGIN_FAILED, { reason: LoginFailedReasons.INVALID_CREDENTIALS });
     set(hadError, true);
     set(fieldsMarked, true);
