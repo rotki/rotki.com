@@ -12,6 +12,8 @@ export type StateGetter = () => AuthState;
 
 export interface AuthGuardActions {
   getAccount: () => Promise<void>;
+  /** Waits for the subscription and payment checks behind `canBuy` and `hasCardPayment`. */
+  waitForAccountChecks: () => Promise<void>;
 }
 
 export type NavigationResult =
@@ -109,6 +111,8 @@ export async function ensureCanBuy(
     }
   }
 
+  await actions.waitForAccountChecks();
+
   if (!getState().canBuy && !upgradeSubId)
     return { redirect: SUBSCRIPTION_PATH };
 
@@ -120,7 +124,9 @@ export async function ensureCanBuy(
  * Gates the saved-cards management UI so fresh accounts cannot abuse
  * the add-card endpoint as a card-tester.
  */
-export function ensureCardCustomer(getState: StateGetter): NavigationResult {
+export async function ensureCardCustomer(getState: StateGetter, actions: AuthGuardActions): Promise<NavigationResult> {
+  await actions.waitForAccountChecks();
+
   if (!getState().hasCardPayment)
     return { redirect: SUBSCRIPTION_PATH };
 

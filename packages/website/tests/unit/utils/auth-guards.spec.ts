@@ -24,6 +24,7 @@ function createState(overrides: Partial<AuthState> = {}): AuthState {
 function createActions(overrides: Partial<AuthGuardActions> = {}): AuthGuardActions {
   return {
     getAccount: vi.fn(),
+    waitForAccountChecks: vi.fn(async () => {}),
     ...overrides,
   };
 }
@@ -35,7 +36,7 @@ function createStateGetter(initial: AuthState, postGetAccount?: Partial<AuthStat
       state = { ...state, ...postGetAccount };
   });
   return {
-    actions: { getAccount },
+    actions: { getAccount, waitForAccountChecks: vi.fn(async () => {}) },
     getState: () => state,
   };
 }
@@ -228,6 +229,20 @@ describe('ensureCanBuy', () => {
     expect(result).toEqual({ redirect: '/home/subscription' });
   });
 
+  it('should decide after the account checks settle', async () => {
+    let state = createState({ authenticated: true, canBuy: true });
+    const actions = createActions({
+      waitForAccountChecks: vi.fn(async () => {
+        state = { ...state, canBuy: false };
+      }),
+    });
+
+    const result = await ensureCanBuy(() => state, actions, undefined);
+
+    expect(actions.waitForAccountChecks).toHaveBeenCalledOnce();
+    expect(result).toEqual({ redirect: '/home/subscription' });
+  });
+
   it('should handle getAccount failure gracefully', async () => {
     const actions = createActions({
       getAccount: vi.fn().mockRejectedValue(new Error('failed')),
@@ -241,19 +256,33 @@ describe('ensureCanBuy', () => {
 });
 
 describe('ensureCardCustomer', () => {
-  it('should allow users with a prior card payment', () => {
+  it('should allow users with a prior card payment', async () => {
     const getState = () => createState({ hasCardPayment: true });
 
-    const result = ensureCardCustomer(getState);
+    const result = await ensureCardCustomer(getState, createActions());
 
     expect(result).toEqual({ allow: true });
   });
 
-  it('should redirect users without any card payment', () => {
+  it('should redirect users without any card payment', async () => {
     const getState = () => createState({ hasCardPayment: false });
 
-    const result = ensureCardCustomer(getState);
+    const result = await ensureCardCustomer(getState, createActions());
 
     expect(result).toEqual({ redirect: '/home/subscription' });
+  });
+
+  it('should decide after the account checks settle', async () => {
+    let state = createState({ authenticated: true, hasCardPayment: false });
+    const actions = createActions({
+      waitForAccountChecks: vi.fn(async () => {
+        state = { ...state, hasCardPayment: true };
+      }),
+    });
+
+    const result = await ensureCardCustomer(() => state, actions);
+
+    expect(actions.waitForAccountChecks).toHaveBeenCalledOnce();
+    expect(result).toEqual({ allow: true });
   });
 });

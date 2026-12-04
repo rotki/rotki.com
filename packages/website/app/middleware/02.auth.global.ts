@@ -53,7 +53,7 @@ async function checkRouteRequirements(
   }
 
   if (requiresCardCustomer) {
-    const result = ensureCardCustomer(getState);
+    const result = await ensureCardCustomer(getState, actions);
     if ('redirect' in result)
       return result;
   }
@@ -83,6 +83,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   const actions: AuthGuardActions = {
     getAccount: store.getAccount,
+    waitForAccountChecks: store.waitForAccountChecks,
   };
 
   if (guestOnly) {

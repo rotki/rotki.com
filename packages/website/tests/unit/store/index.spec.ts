@@ -119,6 +119,7 @@ describe('main store card payment check', () => {
     const store = useMainStore();
 
     await store.getAccount();
+    await store.waitForAccountChecks();
 
     expect(fetchWithCsrf).toHaveBeenCalledWith('/webapi/2/history/payments/', { method: 'GET' });
     expect(store.hasCardPayment).toBe(true);
@@ -130,6 +131,7 @@ describe('main store card payment check', () => {
     const store = useMainStore();
 
     await store.getAccount();
+    await store.waitForAccountChecks();
 
     expect(store.hasCardPayment).toBe(false);
     expect(store.cardPaymentChecked).toBe(true);
@@ -139,10 +141,30 @@ describe('main store card payment check', () => {
     fetchWithCsrf.mockResolvedValue({ result: [payment('CREDIT_CARD')] });
     const store = useMainStore();
     await store.getAccount();
+    await store.waitForAccountChecks();
 
     await store.logout();
 
     expect(store.hasCardPayment).toBe(false);
     expect(store.cardPaymentChecked).toBe(false);
+  });
+
+  it('loads the account without waiting for the payment history', async () => {
+    let answer!: (value: unknown) => void;
+    fetchWithCsrf.mockReturnValue(new Promise((resolve) => {
+      answer = resolve;
+    }));
+    const store = useMainStore();
+
+    await store.getAccount();
+
+    expect(store.authenticated).toBe(true);
+    expect(store.cardPaymentChecked).toBe(false);
+
+    answer({ result: [payment('CREDIT_CARD')] });
+    await store.waitForAccountChecks();
+
+    expect(store.hasCardPayment).toBe(true);
+    expect(store.cardPaymentChecked).toBe(true);
   });
 });

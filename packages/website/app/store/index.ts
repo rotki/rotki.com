@@ -3,7 +3,7 @@ import type { ApiResponse } from '@rotki/card-payment-common/schemas/api';
 import type { LoginCredentials } from '~/types/login';
 import { PaymentMethod, PaymentProvider } from '@rotki/card-payment-common/schemas/subscription';
 import { isSubPending, isSubRequestingUpgrade } from '@rotki/card-payment-common/utils/subscription';
-import { isClient, useTimeoutFn } from '@vueuse/core';
+import { isClient, StorageSerializers, useLocalStorage, useTimeoutFn } from '@vueuse/core';
 import { get, set } from '@vueuse/shared';
 import { acceptHMRUpdate, defineStore } from 'pinia';
 import { computed, ref } from 'vue';
@@ -32,7 +32,14 @@ export const useMainStore = defineStore('main', () => {
   const hasCardPayment = ref<boolean>(false);
   /** Whether `hasCardPayment` has been worked out, so pages can hold space for card sections until it is. */
   const cardPaymentChecked = ref<boolean>(false);
+  /**
+   * The outcome of the last card payment check in this browser, so Billing can guess whether to hold
+   * space for the card section while the check runs. Cleared on logout.
+   */
+  const lastHasCardPayment = useLocalStorage<boolean | undefined>('rotki.has-card-payment', undefined, { serializer: StorageSerializers.boolean });
   let braintreePaymentAvailabilityRequest: Promise<void> | undefined;
+  /** The subscription and payment checks the last account load started; see `waitForAccountChecks`. */
+  let accountChecks: Promise<void> | undefined;
 
   const logger = useLogger('store');
   const { fetchWithCsrf, setHooks } = useFetchWithCsrf();
@@ -134,6 +141,7 @@ export const useMainStore = defineStore('main', () => {
     if (cardSub) {
       set(hasCardPayment, true);
       set(cardPaymentChecked, true);
+      set(lastHasCardPayment, true);
       return;
     }
 
@@ -152,8 +160,20 @@ export const useMainStore = defineStore('main', () => {
       set(hasCardPayment, false);
     }
     set(cardPaymentChecked, true);
+    set(lastHasCardPayment, get(hasCardPayment));
   };
 
+  /** `fetchHasCardPayment` reads the subscriptions `updateCanBuy` refreshes, so they run in order. */
+  async function runAccountChecks(): Promise<void> {
+    await updateCanBuy();
+    await fetchHasCardPayment();
+  }
+
+  /**
+   * Loads the account and starts the checks behind `canBuy` and `hasCardPayment` without waiting for them.
+   * The app mounts once the account is known, so the account pages render (with their skeletons) while
+   * subscriptions and payment history load. Code that reads those flags awaits `waitForAccountChecks` first.
+   */
   const getAccount = async (): Promise<void> => {
     const accountData = await accountApi.getAccount();
     if (accountData) {
@@ -161,11 +181,14 @@ export const useMainStore = defineStore('main', () => {
       set(account, accountData);
       set(authHintCookie, '1');
       set(emailConfirmedCookie, accountData.emailConfirmed);
-      // Update canBuy after account is set
-      await updateCanBuy();
-      await fetchHasCardPayment();
+      accountChecks = runAccountChecks();
     }
   };
+
+  /** Resolves once the checks the last account load started have settled; at once when none are running. */
+  async function waitForAccountChecks(): Promise<void> {
+    await accountChecks;
+  }
 
   // Subscribe to account refresh events after getAccount is defined
   onRefresh(async () => {
@@ -209,6 +232,8 @@ export const useMainStore = defineStore('main', () => {
     set(canBuy, true); // Reset to default
     set(hasCardPayment, false);
     set(cardPaymentChecked, false);
+    accountChecks = undefined;
+    set(lastHasCardPayment, undefined);
     clearPendingSubscriptionId();
   }
 
@@ -234,10 +259,20 @@ export const useMainStore = defineStore('main', () => {
     getAccount,
     cardPaymentChecked: computed<boolean>(() => get(cardPaymentChecked)),
     hasCardPayment: computed<boolean>(() => get(hasCardPayment)),
+    /**
+     * Whether the card section is likely to show: the check's answer once known, else the last one in
+     * this browser, else whether the account has an active subscription (an account that never paid has no card section).
+     */
+    hasCardPaymentLikely: computed<boolean>(() => {
+      if (get(cardPaymentChecked))
+        return get(hasCardPayment);
+      return get(lastHasCardPayment) ?? get(account)?.hasActiveSubscription ?? false;
+    }),
     login,
     logout,
     pendingSubscriptionId: computed<string | null | undefined>(() => get(pendingSubscriptionId)),
     refreshSession,
+    waitForAccountChecks,
   };
 });
 
