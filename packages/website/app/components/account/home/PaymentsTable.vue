@@ -5,9 +5,10 @@ import type {
   DataTableSortColumn,
 } from '@rotki/ui-library';
 import type { UserPayment } from '~/types/account';
-import { RuiChip, RuiDataTable } from '@rotki/ui-library/components';
+import { RuiChip, RuiDataTable, RuiSkeletonLoader } from '@rotki/ui-library/components';
 import { useBreakpoint } from '@rotki/ui-library/composables';
 import { get } from '@vueuse/shared';
+import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AccountSection from '~/components/account/home/AccountSection.vue';
@@ -16,6 +17,7 @@ import RefreshButton from '~/components/account/home/RefreshButton.vue';
 import ButtonLink from '~/components/common/ButtonLink.vue';
 import { useUserPayments } from '~/composables/account/use-user-payments';
 import { useAccountTable } from '~/composables/use-account-table';
+import { useMainStore } from '~/store';
 import { formatDate } from '~/utils/date';
 import { invoiceUrl, paymentMethodLabel } from '~/utils/payments';
 import { getPlanNameFor } from '~/utils/plans';
@@ -37,6 +39,7 @@ const sort = ref<DataTableSortColumn<PaymentRow>>({
   direction: 'desc',
 });
 
+const { account } = storeToRefs(useMainStore());
 const { userPayments, loading, refresh } = useUserPayments();
 
 const columns: DataTableColumn<PaymentRow>[] = [{
@@ -81,7 +84,29 @@ const rows = computed<PaymentRow[]>(() => get(userPayments).map(payment => ({
   method: paymentMethodLabel(t, payment),
 })));
 
-const { modelPagination, tableProps } = useAccountTable(rows);
+/**
+ * A subscriber has paid at least once, so their first load shows a skeleton row in the real table
+ * instead of the table's tall loading row. Other accounts keep the loading row.
+ */
+const showPlaceholderRows = computed<boolean>(() => get(loading) && get(userPayments).length === 0 && (get(account)?.hasActiveSubscription ?? false));
+
+const placeholderRow: PaymentRow = {
+  durationInMonths: 1,
+  eurAmount: 0,
+  identifier: 'placeholder',
+  isRefund: false,
+  isUpgrade: false,
+  legacy: false,
+  method: '',
+  paidAt: '',
+  paidUsing: '',
+  plan: '',
+  referralCreditAppliedEur: 0,
+};
+
+const tableRows = computed<PaymentRow[]>(() => (get(showPlaceholderRows) ? [placeholderRow] : get(rows)));
+
+const { modelPagination, tableProps } = useAccountTable(tableRows);
 
 watch(() => pending, (pendingIs, pendingWas) => {
   if (pendingIs.length === 0 && pendingWas.length > 0) {
@@ -106,13 +131,17 @@ watch(() => pending, (pendingIs, pendingWas) => {
       v-bind="tableProps"
       v-model:sort="sort"
       :cols="headers"
-      :loading="loading"
+      :loading="loading && !showPlaceholderRows"
       :empty="{ description: t('account.payments.no_payments_found') }"
       row-attr="identifier"
-      :rows="rows"
+      :rows="tableRows"
     >
       <template #item.plan="{ row }">
-        <template v-if="row.legacy">
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="h-5 w-32"
+        />
+        <template v-else-if="row.legacy">
           -
         </template>
         <template v-else>
@@ -126,13 +155,41 @@ watch(() => pending, (pendingIs, pendingWas) => {
         </template>
       </template>
       <template #item.paidAt="{ row }">
-        {{ formatDate(row.paidAt, 'MMM DD, YYYY') }}
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="h-5 w-24"
+        />
+        <template v-else>
+          {{ formatDate(row.paidAt, 'MMM DD, YYYY') }}
+        </template>
+      </template>
+      <template #item.method="{ row }">
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="h-5 w-16"
+        />
+        <template v-else>
+          {{ row.method }}
+        </template>
       </template>
       <template #item.eurAmount="{ row }">
-        <PaymentAmountCell :payment="row" />
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="ml-auto h-5 w-16"
+        />
+        <PaymentAmountCell
+          v-else
+          :payment="row"
+        />
       </template>
       <template #item.isRefund="{ row }">
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="h-6 w-12"
+          rounded="full"
+        />
         <RuiChip
+          v-else
           size="sm"
           variant="tonal"
           :color="row.isRefund ? 'info' : 'success'"
@@ -142,7 +199,12 @@ watch(() => pending, (pendingIs, pendingWas) => {
       </template>
 
       <template #item.actions="{ row }">
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="ml-auto h-5 w-20"
+        />
         <ButtonLink
+          v-else
           :to="invoiceUrl(row)"
           color="primary"
           external

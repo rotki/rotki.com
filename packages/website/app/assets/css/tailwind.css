@@ -70,6 +70,15 @@
   --font-mono:
     'Geist Mono Variable', 'Geist Mono Fallback Courier New', 'Geist Mono Fallback Noto Sans Mono', 'Geist Mono',
     ui-monospace, sfmono-regular, menlo, consolas, monospace;
+
+  /* For content that replaces a skeleton; use as `motion-safe:animate-fade-in`. */
+  --animate-fade-in: fade-in 200ms ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
 /* Only the app's own code: content, tests and scripts carry words that look like classes. */

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { Subscription as UserSubscription } from '@rotki/card-payment-common/schemas/subscription';
 import type { DataTableColumn, DataTableSortColumn } from '@rotki/ui-library';
+import { PaymentProvider, type Subscription as UserSubscription } from '@rotki/card-payment-common/schemas/subscription';
 import { RuiButton, RuiDataTable, RuiSkeletonLoader } from '@rotki/ui-library/components';
 import { useBreakpoint } from '@rotki/ui-library/composables';
 import { get } from '@vueuse/shared';
+import { storeToRefs } from 'pinia';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AccountSection from '~/components/account/home/AccountSection.vue';
@@ -18,6 +19,7 @@ import { useSubscriptionPolling } from '~/composables/subscription/use-subscript
 import { useUserSubscriptions } from '~/composables/subscription/use-user-subscriptions';
 import { useAvailablePlans } from '~/composables/tiers/use-available-plans';
 import { useAccountTable } from '~/composables/use-account-table';
+import { useMainStore } from '~/store';
 import { formatDate, isValidDate } from '~/utils/date';
 import { orderColumns } from '~/utils/table';
 
@@ -34,6 +36,8 @@ const sort = ref<DataTableSortColumn<UserSubscription>>({
 });
 
 const { availablePlans } = useAvailablePlans();
+
+const { account } = storeToRefs(useMainStore());
 
 // Composables
 const { userSubscriptions, loading, initialLoading, refresh: refreshSubscriptions } = useUserSubscriptions();
@@ -57,7 +61,31 @@ const headers = computed<DataTableColumn<UserSubscription>[]>(() => {
   return get(isXlAndDown) ? orderColumns(columns, ['planName', 'actions', 'status']) : columns;
 });
 
-const { modelPagination, tableProps } = useAccountTable(userSubscriptions);
+/**
+ * An account with an active subscription has at least one row, so its first load shows a skeleton row
+ * in the real table instead of the table's tall loading row.
+ */
+const showPlaceholderRows = computed<boolean>(() => get(initialLoading) && (get(account)?.hasActiveSubscription ?? false));
+
+const placeholderRow: UserSubscription = {
+  actions: [],
+  createdDate: '',
+  durationInMonths: 1,
+  id: 'placeholder',
+  isActive: true,
+  isLegacy: false,
+  isSoftCanceled: false,
+  nextActionDate: '',
+  nextBillingAmount: 0,
+  paymentProvider: PaymentProvider.NONE,
+  pending: false,
+  planName: '',
+  status: 'Active',
+};
+
+const tableRows = computed<UserSubscription[]>(() => (get(showPlaceholderRows) ? [placeholderRow] : get(userSubscriptions)));
+
+const { modelPagination, tableProps } = useAccountTable(tableRows);
 
 const expanded = ref<boolean>(false);
 const showTable = computed<boolean>(() => !folded || get(expanded));
@@ -124,39 +152,75 @@ useSubscriptionPolling({
       v-bind="tableProps"
       v-model:sort="sort"
       :cols="headers"
-      :rows="userSubscriptions"
-      :loading="loading"
+      :rows="tableRows"
+      :loading="loading && !showPlaceholderRows"
       :empty="{
         description: t('account.subscriptions.no_subscriptions_found'),
       }"
       row-attr="id"
     >
       <template #item.planName="{ row }">
-        {{ getPlanDisplayName(row) }}
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="h-5 w-36"
+        />
+        <template v-else>
+          {{ getPlanDisplayName(row) }}
+        </template>
       </template>
 
       <template #item.createdDate="{ row }">
-        {{ formatDate(row.createdDate, 'MMM DD, YYYY') }}
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="h-5 w-24"
+        />
+        <template v-else>
+          {{ formatDate(row.createdDate, 'MMM DD, YYYY') }}
+        </template>
       </template>
 
       <template #item.nextActionDate="{ row }">
-        <span :class="{ 'text-rui-text-secondary': !isValidDate(row.nextActionDate) }">
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="h-5 w-24"
+        />
+        <span
+          v-else
+          :class="{ 'text-rui-text-secondary': !isValidDate(row.nextActionDate) }"
+        >
           {{ formatDate(row.nextActionDate, 'MMM DD, YYYY') }}
         </span>
       </template>
 
       <template #item.nextBillingAmount="{ row }">
-        {{ t('account.credit.balance_eur', { amount: n(row.nextBillingAmount, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }) }}
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="ml-auto h-5 w-16"
+        />
+        <template v-else>
+          {{ t('account.credit.balance_eur', { amount: n(row.nextBillingAmount, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }) }}
+        </template>
       </template>
 
       <template #item.status="{ row }">
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="h-6 w-14"
+          rounded="full"
+        />
         <SubscriptionStatusChip
+          v-else
           :subscription="row"
         />
       </template>
 
       <template #item.actions="{ row }">
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="ml-auto h-5 w-28"
+        />
         <SubscriptionActionsCell
+          v-else
           :subscription="row"
           :actions-classes="actionsClasses"
           layout="row"

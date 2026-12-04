@@ -10,6 +10,7 @@ import AccountSection from '~/components/account/home/AccountSection.vue';
 import AddCardDialog from '~/components/account/home/payment-methods/AddCardDialog.vue';
 import DeleteCardDialog from '~/components/account/home/payment-methods/DeleteCardDialog.vue';
 import AccountPaymentCard from '~/components/account/home/payment-methods/PaymentCard.vue';
+import PaymentCardLayout from '~/components/account/home/payment-methods/PaymentCardLayout.vue';
 import PaymentCardSkeleton from '~/components/account/home/payment-methods/PaymentCardSkeleton.vue';
 import ThreeDSecureModal from '~/components/account/home/payment-methods/ThreeDSecureModal.vue';
 import { type CardVerificationError, CardVerificationMode, useCardVerification } from '~/composables/account/use-card-verification';
@@ -141,7 +142,7 @@ function getCardTooltip(card: SavedCard): string | undefined {
 
     <div
       v-else
-      class="relative"
+      class="relative motion-safe:animate-fade-in"
     >
       <!-- Loading overlay for refreshes -->
       <div
@@ -196,22 +197,29 @@ function getCardTooltip(card: SavedCard): string | undefined {
         </RuiButton>
       </div>
 
-      <div
+      <!-- A card row's size, so the skeleton before it keeps its place -->
+      <PaymentCardLayout
         v-else
-        class="flex flex-col gap-2 items-center text-center rounded-lg border border-dashed border-default px-6 py-12"
+        class="border-dashed border-default"
       >
-        <RuiIcon
-          name="lu-credit-card"
-          size="48"
-          class="text-rui-text-disabled mb-2"
-        />
-        <h3 class="text-h6 text-rui-text">
-          {{ t('home.account.payment_methods.no_cards') }}
-        </h3>
-        <p class="max-w-md text-body-2 text-rui-text-secondary text-pretty">
-          {{ t('home.account.payment_methods.no_cards_description') }}
-        </p>
-      </div>
+        <template #logo>
+          <span class="size-full grid place-items-center rounded-md bg-rui-grey-100 dark:bg-rui-grey-800">
+            <RuiIcon
+              name="lu-credit-card"
+              size="20"
+              class="text-rui-text-secondary"
+            />
+          </span>
+        </template>
+        <template #title>
+          <h3>{{ t('home.account.payment_methods.no_cards') }}</h3>
+        </template>
+        <template #subtitle>
+          <p class="text-pretty">
+            {{ t('home.account.payment_methods.no_cards_description') }}
+          </p>
+        </template>
+      </PaymentCardLayout>
     </div>
 
     <DeleteCardDialog

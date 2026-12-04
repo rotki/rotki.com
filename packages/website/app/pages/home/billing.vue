@@ -38,8 +38,8 @@ const route = useRoute();
 const REFERRAL_SECTION_ID = 'refer-a-friend';
 const referralSection = useTemplateRef<ComponentPublicInstance>('referralSection');
 
-const { account, cardPaymentChecked, hasCardPayment } = storeToRefs(useMainStore());
-const { userSubscriptions } = useUserSubscriptions();
+const { account, cardPaymentChecked, hasCardPayment, hasCardPaymentLikely } = storeToRefs(useMainStore());
+const { userSubscriptions, initialLoading: subscriptionsInitialLoading } = useUserSubscriptions();
 const { cards: savedCards } = usePaymentCards();
 
 /** A card can be saved without ever paying with it, such as after a failed checkout, and has to stay removable. */
@@ -58,8 +58,18 @@ const pending = computed<UserSubscription[]>(() => get(userSubscriptions).filter
 
 const { displayActions } = useSubscriptionActions();
 const { availablePlans } = useAvailablePlans();
-/** Fold the subscriptions only when none would show an action button: no cancel, renew, resume or pending payment. */
-const subscriptionsFolded = computed<boolean>(() => !get(userSubscriptions).some(sub => displayActions(sub, get(availablePlans))));
+
+/**
+ * Fold the subscriptions only when none would show an action button: no cancel, renew, resume or pending payment.
+ * Until the list loads, an active subscription is the best guess that one has something to do.
+ */
+function isSubscriptionsFolded(): boolean {
+  if (get(subscriptionsInitialLoading))
+    return !(get(account)?.hasActiveSubscription ?? false);
+  return !get(userSubscriptions).some(sub => displayActions(sub, get(availablePlans)));
+}
+
+const subscriptionsFolded = computed<boolean>(isSubscriptionsFolded);
 
 /** The referral section renders once the account has loaded, after the browser looked for the hash, so the jump happens here. */
 const stopReferralScroll = watch(referralSection, async (section) => {
@@ -76,14 +86,22 @@ const stopReferralScroll = watch(referralSection, async (section) => {
 <template>
   <div class="space-y-12">
     <SavedCards v-if="showCards" />
-    <!-- Holds the card section's space until the store knows whether the account pays by card -->
+    <!-- Holds the card section's space until the store knows whether the account pays by card, unless it did not last time -->
     <div
-      v-else-if="!cardPaymentChecked"
+      v-else-if="!cardPaymentChecked && hasCardPaymentLikely"
       aria-hidden="true"
     >
-      <div class="mb-5 space-y-2">
-        <RuiSkeletonLoader class="h-6 w-40" />
-        <RuiSkeletonLoader class="h-4 w-64" />
+      <!-- AccountSection's header: title and description, the Add card button wrapping below on phones -->
+      <div class="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div class="min-w-48 max-w-2xl grow basis-0">
+          <div class="h-8 flex items-center">
+            <RuiSkeletonLoader class="h-6 w-40" />
+          </div>
+          <div class="mt-1 h-5 flex items-center">
+            <RuiSkeletonLoader class="h-4 w-64 max-w-full" />
+          </div>
+        </div>
+        <RuiSkeletonLoader class="h-9 w-30" />
       </div>
       <PaymentCardSkeleton />
     </div>

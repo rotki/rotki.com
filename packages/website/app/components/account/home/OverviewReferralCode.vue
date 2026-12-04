@@ -43,40 +43,44 @@ async function create(): Promise<void> {
     >
       {{ t('account.overview.referral_code') }}
     </span>
-    <RuiSkeletonLoader
-      v-if="initialLoading"
-      class="h-9 w-40"
-    />
-    <div
-      v-else-if="hasReferralCode"
-      ref="codeGroup"
-      role="group"
-      :aria-labelledby="labelId"
-      class="inline-flex max-w-full items-center gap-1 rounded-md border border-default py-0.5 pl-3 pr-0.5"
-    >
-      <span
-        class="min-w-0 truncate font-mono text-body-1 text-rui-text"
-        data-testid="overview-referral-code"
+    <!-- The code box's height for every state, so the tiles beside it do not change size when it loads -->
+    <div class="h-[2.625rem] max-w-full flex items-center">
+      <RuiSkeletonLoader
+        v-if="initialLoading"
+        class="h-9 w-40"
+      />
+      <div
+        v-else-if="hasReferralCode"
+        ref="codeGroup"
+        role="group"
+        :aria-labelledby="labelId"
+        class="inline-flex max-w-full items-center gap-1 rounded-md border border-default py-0.5 pl-3 pr-0.5 motion-safe:animate-fade-in"
       >
-        {{ referralCode }}
-      </span>
-      <CopyButton :model-value="referralCode" />
+        <span
+          class="min-w-0 truncate font-mono text-body-1 text-rui-text"
+          data-testid="overview-referral-code"
+        >
+          {{ referralCode }}
+        </span>
+        <CopyButton :model-value="referralCode" />
+      </div>
+      <RuiButton
+        v-else
+        color="primary"
+        variant="outlined"
+        size="sm"
+        :loading="loading"
+        class="motion-safe:animate-fade-in"
+        @click="create()"
+      >
+        <template #prepend>
+          <RuiIcon
+            name="lu-plus"
+            size="16"
+          />
+        </template>
+        {{ t('account.overview.create_referral_code') }}
+      </RuiButton>
     </div>
-    <RuiButton
-      v-else
-      color="primary"
-      variant="outlined"
-      size="sm"
-      :loading="loading"
-      @click="create()"
-    >
-      <template #prepend>
-        <RuiIcon
-          name="lu-plus"
-          size="16"
-        />
-      </template>
-      {{ t('account.overview.create_referral_code') }}
-    </RuiButton>
   </div>
 </template>

@@ -98,7 +98,7 @@ async function logout(): Promise<void> {
     <template v-if="hydrated">
       <UnverifiedEmailWarning v-if="account && !emailConfirmed" />
 
-      <div class="container py-10 lg:py-14 flex flex-col lg:flex-row gap-8 lg:gap-12">
+      <div class="container py-10 lg:py-14 flex flex-col lg:flex-row gap-8 lg:gap-12 motion-safe:animate-fade-in">
         <aside class="lg:w-60 shrink-0 flex flex-col gap-6">
           <div
             v-if="account"

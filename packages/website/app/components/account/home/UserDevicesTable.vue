@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { DataTableColumn } from '@rotki/ui-library';
 import type { UserDevice } from '~/types/account';
-import { RuiButton, RuiDataTable, RuiIcon, RuiTooltip } from '@rotki/ui-library/components';
+import { RuiButton, RuiDataTable, RuiIcon, RuiSkeletonLoader, RuiTooltip } from '@rotki/ui-library/components';
 import { createReusableTemplate } from '@vueuse/core';
 import { get, set } from '@vueuse/shared';
+import { storeToRefs } from 'pinia';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AccountSection from '~/components/account/home/AccountSection.vue';
@@ -12,6 +13,7 @@ import RenameDeviceDialog from '~/components/account/home/RenameDeviceDialog.vue
 import TimeAgo from '~/components/common/TimeAgo.vue';
 import { useUserDevices } from '~/composables/account/use-user-devices';
 import { useAccountTable } from '~/composables/use-account-table';
+import { useMainStore } from '~/store';
 
 const { t } = useI18n({ useScope: 'global' });
 
@@ -20,8 +22,28 @@ const deviceToRename = ref<UserDevice>();
 const deleteLoading = ref<boolean>(false);
 const renameLoading = ref<boolean>(false);
 
+const { account } = storeToRefs(useMainStore());
 const { loading, userDevices } = useUserDevices();
-const { modelPagination, tableProps } = useAccountTable(userDevices);
+
+/**
+ * Premium accounts nearly always have a device or two, so their first load shows two skeleton rows in
+ * the real table instead of the table's tall loading row. Other accounts have none and keep the loading
+ * row, which is close to the empty state's height.
+ */
+const showPlaceholderRows = computed<boolean>(() => get(loading) && get(userDevices).length === 0 && (get(account)?.canUsePremium ?? false));
+
+const placeholderRows: UserDevice[] = [-1, -2].map(id => ({
+  createdAt: '',
+  id,
+  label: '',
+  lastSeenAt: '',
+  platform: '',
+  uniqueId: '',
+  user: '',
+}));
+
+const rows = computed<UserDevice[]>(() => (get(showPlaceholderRows) ? placeholderRows : get(userDevices)));
+const { modelPagination, tableProps } = useAccountTable(rows);
 
 const headers = computed<DataTableColumn<UserDevice>[]>(() => [{
   label: t('account.devices.headers.label'),
@@ -97,16 +119,28 @@ function showRenameDialog(device: UserDevice): void {
       v-model:pagination="modelPagination"
       v-bind="tableProps"
       :cols="headers"
-      :loading="loading"
+      :loading="loading && !showPlaceholderRows"
       :empty="{ label: t('account.devices.no_devices_found'), description: t('account.devices.no_devices_hint') }"
-      :rows="userDevices"
+      :rows="rows"
       row-attr="id"
     >
       <template #item.platform="{ row }">
-        <ReusablePlatformDisplay :platform="getPlatformDisplay(row.platform)" />
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="h-5 w-20"
+        />
+        <ReusablePlatformDisplay
+          v-else
+          :platform="getPlatformDisplay(row.platform)"
+        />
       </template>
       <template #item.label="{ row }">
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="h-5 w-28"
+        />
         <span
+          v-else
           class="block max-w-80 truncate"
           :title="row.label"
         >
@@ -114,10 +148,27 @@ function showRenameDialog(device: UserDevice): void {
         </span>
       </template>
       <template #item.lastSeenAt="{ row }">
-        <TimeAgo :date="row.lastSeenAt" />
+        <RuiSkeletonLoader
+          v-if="showPlaceholderRows"
+          class="h-5 w-24"
+        />
+        <TimeAgo
+          v-else
+          :date="row.lastSeenAt"
+        />
       </template>
       <template #item.actions="{ row }">
-        <div class="flex justify-end gap-1">
+        <div
+          v-if="showPlaceholderRows"
+          class="flex justify-end gap-1"
+        >
+          <RuiSkeletonLoader class="size-8" />
+          <RuiSkeletonLoader class="size-8" />
+        </div>
+        <div
+          v-else
+          class="flex justify-end gap-1"
+        >
           <RuiTooltip :open-delay="300">
             <template #activator>
               <RuiButton

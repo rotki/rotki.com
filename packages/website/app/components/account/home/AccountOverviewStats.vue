@@ -21,6 +21,7 @@ const { t } = useI18n({ useScope: 'global' });
 /** Credit and referrals need a confirmed e-mail address, as on Billing. */
 const { account } = storeToRefs(useMainStore());
 const emailConfirmed = computed<boolean>(() => get(account)?.emailConfirmed ?? false);
+const isSubscriber = computed<boolean>(() => get(account)?.hasActiveSubscription ?? false);
 
 const { userDevices, loading: devicesLoading } = useUserDevices();
 const { balance, initialLoading: creditLoading, loadFailed: creditFailed } = useCredit({ loadWhen: emailConfirmed });
@@ -48,7 +49,7 @@ const creditText = computed<string>(() => get(creditFailed)
       />
       <span
         v-else
-        class="text-h5 text-rui-text tabular-nums"
+        class="text-h5 text-rui-text tabular-nums motion-safe:animate-fade-in"
       >
         {{ t('account.overview.devices_connected', { count: userDevices.length }, userDevices.length) }}
       </span>
@@ -71,7 +72,7 @@ const creditText = computed<string>(() => get(creditFailed)
       />
       <span
         v-else
-        class="text-h5 text-rui-text tabular-nums"
+        class="text-h5 text-rui-text tabular-nums motion-safe:animate-fade-in"
       >
         {{ creditText }}
       </span>
@@ -89,15 +90,21 @@ const creditText = computed<string>(() => get(creditFailed)
       <span class="text-caption font-medium uppercase tracking-wide text-rui-text-secondary">
         {{ t('account.overview.last_payment') }}
       </span>
-      <RuiSkeletonLoader
-        v-if="paymentsLoading && !lastPayment"
-        class="h-8 w-24"
-      />
+      <!-- A subscriber has paid before, so the date line under the amount is held for them -->
+      <template v-if="paymentsLoading && !lastPayment">
+        <RuiSkeletonLoader class="h-8 w-24" />
+        <div
+          v-if="isSubscriber"
+          class="mt-1 h-5 flex items-center"
+        >
+          <RuiSkeletonLoader class="h-3.5 w-36" />
+        </div>
+      </template>
       <template v-else-if="lastPayment">
-        <span class="text-h5 text-rui-text tabular-nums">
+        <span class="text-h5 text-rui-text tabular-nums motion-safe:animate-fade-in">
           {{ t('account.credit.balance_eur', { amount: formatCurrency(lastPayment.eurAmount) }) }}
         </span>
-        <span class="mt-1 text-body-2 text-rui-text-secondary">
+        <span class="mt-1 text-body-2 text-rui-text-secondary motion-safe:animate-fade-in">
           {{ formatDate(lastPayment.paidAt, 'MMM DD, YYYY') }} ·
           <ButtonLink
             :to="invoiceUrl(lastPayment)"
@@ -111,7 +118,7 @@ const creditText = computed<string>(() => get(creditFailed)
       </template>
       <span
         v-else
-        class="text-body-1 text-rui-text-secondary"
+        class="text-body-1 text-rui-text-secondary motion-safe:animate-fade-in"
       >
         {{ t('account.overview.no_payments') }}
       </span>

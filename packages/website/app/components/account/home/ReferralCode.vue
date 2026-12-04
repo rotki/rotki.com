@@ -119,7 +119,7 @@ onMounted(async () => {
   <ReferralCodeSkeleton v-if="initialLoading" />
   <div
     v-else-if="hasReferralCode"
-    class="space-y-5"
+    class="space-y-5 motion-safe:animate-fade-in"
   >
     <div class="flex flex-col md:flex-row md:items-center gap-4">
       <RuiTextField
@@ -157,7 +157,7 @@ onMounted(async () => {
 
   <div
     v-else
-    class="flex flex-col items-start gap-4"
+    class="flex flex-col items-start gap-4 motion-safe:animate-fade-in"
   >
     <p class="text-body-2 text-rui-text-secondary">
       {{ t('account.referral_code.not_created') }}

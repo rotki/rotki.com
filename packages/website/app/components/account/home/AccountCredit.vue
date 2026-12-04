@@ -30,47 +30,51 @@ function formatEur(value: string): string {
       {{ t('account.credit.balance') }}
     </p>
 
-    <!-- Same block heights as the loaded panel, so the row does not grow when the balance arrives -->
-    <template v-if="initialLoading">
-      <div class="h-[38px] flex items-center">
-        <RuiSkeletonLoader class="h-8 w-32" />
-      </div>
-      <div class="mt-2 h-[60px] flex flex-col justify-around">
-        <RuiSkeletonLoader class="h-3 w-full" />
-        <RuiSkeletonLoader class="h-3 w-full" />
-        <RuiSkeletonLoader class="h-3 w-2/3" />
-      </div>
-      <RuiSkeletonLoader class="mt-3 h-7 w-28" />
-    </template>
     <p
-      v-else-if="loadFailed"
+      v-if="loadFailed && !initialLoading"
       class="mt-1 text-body-1 text-rui-text"
       data-testid="credit-load-failed"
     >
       {{ t('account.credit.load_failed') }}
     </p>
+    <!-- Only the balance and the history row wait for data; the disclaimer shows at once, so the panel keeps its height -->
     <template v-else>
-      <p class="text-h4 text-rui-text tabular-nums">
-        {{ formatEur(balance) }}
-      </p>
+      <div class="h-[2.375rem] flex items-center">
+        <RuiSkeletonLoader
+          v-if="initialLoading"
+          class="h-8 w-32"
+        />
+        <p
+          v-else
+          class="text-h4 text-rui-text tabular-nums motion-safe:animate-fade-in"
+        >
+          {{ formatEur(balance) }}
+        </p>
+      </div>
       <p class="mt-2 text-caption text-rui-text-secondary text-pretty">
         {{ t('account.credit.disclaimer') }}
       </p>
-      <RuiButton
-        v-if="history.length > 0"
-        variant="text"
-        color="primary"
-        class="mt-3 -ml-2"
-        @click="historyOpen = true"
-      >
-        {{ t('account.credit.history.title') }}
-      </RuiButton>
-      <p
-        v-else
-        class="mt-3 text-caption text-rui-text-secondary"
-      >
-        {{ t('account.credit.empty_history') }}
-      </p>
+      <div class="mt-3 min-h-9 flex items-center">
+        <RuiSkeletonLoader
+          v-if="initialLoading"
+          class="h-7 w-28"
+        />
+        <RuiButton
+          v-else-if="history.length > 0"
+          variant="text"
+          color="primary"
+          class="-ml-2 motion-safe:animate-fade-in"
+          @click="historyOpen = true"
+        >
+          {{ t('account.credit.history.title') }}
+        </RuiButton>
+        <p
+          v-else
+          class="text-caption text-rui-text-secondary motion-safe:animate-fade-in"
+        >
+          {{ t('account.credit.empty_history') }}
+        </p>
+      </div>
     </template>
 
     <RuiDialog

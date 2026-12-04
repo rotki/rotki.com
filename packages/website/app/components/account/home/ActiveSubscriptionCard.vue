@@ -65,7 +65,7 @@ const nextActionRelative = useTimeAgo(
 </script>
 
 <template>
-  <div class="rounded-lg border border-default p-5 md:p-7 flex flex-col gap-7">
+  <div class="rounded-lg border border-default p-5 md:p-7 flex flex-col gap-7 motion-safe:animate-fade-in">
     <div class="min-w-0 flex flex-col gap-6">
       <div class="flex flex-wrap items-center gap-3">
         <h3 class="text-h5 text-rui-text">

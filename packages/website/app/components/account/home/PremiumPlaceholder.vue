@@ -90,10 +90,11 @@ const [DefineFeaturesSkeleton, ReuseFeaturesSkeleton] = createReusableTemplate()
           {{ t('account.no_premium.features_starting_from') }}
         </div>
         <ClientOnly>
-          <ReuseFeaturesSkeleton v-if="isLoading" />
+          <!-- The tiers the site was built with show while the live ones load -->
+          <ReuseFeaturesSkeleton v-if="isLoading && features.length === 0" />
           <div
             v-else-if="features.length > 0"
-            class="grid gap-2"
+            class="grid gap-2 motion-safe:animate-fade-in"
           >
             <div
               v-for="feature in features"
