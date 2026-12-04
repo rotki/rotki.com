@@ -50,7 +50,7 @@ func newTestHandler(t *testing.T, baseURL string) (*Handler, *fakeImages) {
 	t.Helper()
 	memory := cache.NewMemory()
 	t.Cleanup(memory.Close)
-	redis := cache.NewRedis("", "", testLogger())
+	redis := cache.NewRedis("", "", "", testLogger())
 	images := &fakeImages{}
 	h := NewHandler(memory, redis, cache.NewLock(redis, testLogger()), images, false, testLogger())
 	h.baseURL = baseURL
@@ -87,7 +87,7 @@ func TestServesTheMappedImage(t *testing.T) {
 func TestReadsDevelopWhenTesting(t *testing.T) {
 	memory := cache.NewMemory()
 	t.Cleanup(memory.Close)
-	redis := cache.NewRedis("", "", testLogger())
+	redis := cache.NewRedis("", "", "", testLogger())
 	h := NewHandler(memory, redis, cache.NewLock(redis, testLogger()), &fakeImages{}, true, testLogger())
 	if h.branch != "develop" {
 		t.Errorf("branch = %q, want develop", h.branch)

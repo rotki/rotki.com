@@ -13,7 +13,7 @@ func TestLoad_Defaults(t *testing.T) {
 	for _, key := range []string{
 		"PORT", "STATIC_DIR", "BASE_URL",
 		"GOOGLE_CLIENT_SECRET", "MONERIUM_CLIENT_SECRET", "MONERIUM_AUTH_BASE_URL",
-		"REDIS_HOST", "REDIS_PASSWORD", "IMAGE_CACHE_DIR",
+		"REDIS_HOST", "REDIS_USERNAME", "REDIS_PASSWORD", "IMAGE_CACHE_DIR",
 		"DEV_MODE", "NUXT_DEV_URL", "PROXY_DOMAIN", "PROXY_INSECURE",
 		"TLS_SKIP_VERIFY", "LOG_LEVEL", "SPONSORSHIP_ENABLED", "IPFS_GATEWAYS",
 	} {
@@ -85,6 +85,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 	t.Setenv("STATIC_DIR", "/var/www")
 	t.Setenv("BASE_URL", "https://rotki.com")
 	t.Setenv("REDIS_HOST", "redis:6379")
+	t.Setenv("REDIS_USERNAME", "frontend")
 	t.Setenv("IMAGE_CACHE_DIR", "/tmp/images")
 	t.Setenv("DEV_MODE", "true")
 	t.Setenv("NUXT_DEV_URL", "") // override dev default to avoid mutual exclusivity with STATIC_DIR
@@ -108,6 +109,9 @@ func TestLoad_EnvOverrides(t *testing.T) {
 	}
 	if cfg.RedisHost != "redis:6379" {
 		t.Errorf("expected RedisHost redis:6379, got %s", cfg.RedisHost)
+	}
+	if cfg.RedisUsername != "frontend" {
+		t.Errorf("expected RedisUsername frontend, got %s", cfg.RedisUsername)
 	}
 	if cfg.ImageCacheDir != "/tmp/images" {
 		t.Errorf("expected ImageCacheDir /tmp/images, got %s", cfg.ImageCacheDir)

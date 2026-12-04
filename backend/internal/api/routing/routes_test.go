@@ -17,7 +17,7 @@ import (
 
 func testRegister(mux *http.ServeMux, cfg *config.Config, logger *slog.Logger) {
 	mem := cache.NewMemory()
-	red := cache.NewRedis("", "", logger)
+	red := cache.NewRedis("", "", "", logger)
 	lck := cache.NewLock(red, logger)
 	Register(mux, cfg, logger, mem, red, lck)
 }

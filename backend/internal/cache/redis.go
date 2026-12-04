@@ -1,6 +1,7 @@
 package cache
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -21,7 +22,9 @@ type Redis struct {
 }
 
 // NewRedis creates a Redis cache. If host is empty, returns a no-op instance.
-func NewRedis(host, password string, logger *slog.Logger) *Redis {
+// An empty username logs in as Redis' default user, as a server with only
+// requirepass has; otherwise it is the ACL user to log in as.
+func NewRedis(host, username, password string, logger *slog.Logger) *Redis {
 	r := &Redis{
 		logger: logger.With("component", "cache.redis"),
 		prefix: "cache:",
@@ -39,6 +42,7 @@ func NewRedis(host, password string, logger *slog.Logger) *Redis {
 
 	r.client = redis.NewClient(&redis.Options{
 		Addr:         addr,
+		Username:     username,
 		Password:     password,
 		DB:           0,
 		ReadTimeout:  3 * time.Second,
@@ -54,7 +58,7 @@ func NewRedis(host, password string, logger *slog.Logger) *Redis {
 		r.logger.Error("Redis connection failed, falling back to memory-only", "error", err)
 		r.client = nil
 	} else {
-		r.logger.Info("Redis connected", "host", host)
+		r.logger.Info("Redis connected", "host", host, "user", cmp.Or(username, "default"))
 	}
 
 	return r

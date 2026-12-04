@@ -77,7 +77,7 @@ func TestHandler_MethodNotAllowed(t *testing.T) {
 	logger := testLogger()
 	mem := cache.NewMemory()
 	defer mem.Close()
-	red := cache.NewRedis("", "", logger)
+	red := cache.NewRedis("", "", "", logger)
 	lck := cache.NewLock(red, logger)
 
 	h := NewHandler(mem, red, lck, logger)
@@ -97,7 +97,7 @@ func TestHandler_L1CacheHit(t *testing.T) {
 	logger := testLogger()
 	mem := cache.NewMemory()
 	defer mem.Close()
-	red := cache.NewRedis("", "", logger)
+	red := cache.NewRedis("", "", "", logger)
 	lck := cache.NewLock(red, logger)
 
 	// Pre-populate L1 cache
@@ -139,7 +139,7 @@ func TestHandler_CacheMiss_NoRedis(t *testing.T) {
 	logger := testLogger()
 	mem := cache.NewMemory()
 	defer mem.Close()
-	red := cache.NewRedis("", "", logger)
+	red := cache.NewRedis("", "", "", logger)
 	lck := cache.NewLock(red, logger)
 
 	h := NewHandler(mem, red, lck, logger)

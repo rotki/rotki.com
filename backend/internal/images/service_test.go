@@ -20,7 +20,7 @@ import (
 func testService(t *testing.T) (*Service, *httptest.Server) {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-	redis := cache.NewRedis("", "", logger)
+	redis := cache.NewRedis("", "", "", logger)
 	dir := t.TempDir()
 	cm := NewCacheManager(dir, redis, logger)
 	f := newFetcher(logger, nil, nil)
@@ -85,7 +85,7 @@ func TestService_ServeImage_404(t *testing.T) {
 
 func TestService_ServeImage_InvalidContentType(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-	redis := cache.NewRedis("", "", logger)
+	redis := cache.NewRedis("", "", "", logger)
 	dir := t.TempDir()
 	cm := NewCacheManager(dir, redis, logger)
 	f := newFetcher(logger, nil, nil)
@@ -120,7 +120,7 @@ func TestService_FetchAndCache_Success(t *testing.T) {
 
 func TestService_WarmCache_UnsupportedTypeIsNotAFailure(t *testing.T) {
 	logger := slog.New(slog.DiscardHandler)
-	svc := NewService(NewCacheManager(t.TempDir(), cache.NewRedis("", "", logger), logger), newFetcher(logger, nil, nil), logger)
+	svc := NewService(NewCacheManager(t.TempDir(), cache.NewRedis("", "", "", logger), logger), newFetcher(logger, nil, nil), logger)
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "image/avif")
@@ -145,7 +145,7 @@ var pngBytes = []byte("\x89PNG\r\n\x1a\n-fake-png-body")
 func newTestService(t *testing.T, pool *ipfs.Pool) (*Service, *CacheManager) {
 	t.Helper()
 	logger := slog.New(slog.DiscardHandler)
-	cm := NewCacheManager(t.TempDir(), cache.NewRedis("", "", logger), logger)
+	cm := NewCacheManager(t.TempDir(), cache.NewRedis("", "", "", logger), logger)
 	return NewService(cm, newFetcher(logger, nil, pool), logger), cm
 }
 
