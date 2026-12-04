@@ -168,3 +168,51 @@ describe('main store card payment check', () => {
     expect(store.cardPaymentChecked).toBe(true);
   });
 });
+
+describe('main store card payment guess', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+    fetchWithCsrf.mockReset();
+  });
+
+  it('guesses from the active subscription before the first check', async () => {
+    fetchWithCsrf.mockReturnValue(new Promise(() => {}));
+    getAccount.mockResolvedValue(createAccount({ hasActiveSubscription: true }));
+    const store = useMainStore();
+
+    await store.getAccount();
+
+    expect(store.cardPaymentChecked).toBe(false);
+    expect(store.hasCardPaymentLikely).toBe(true);
+  });
+
+  it('remembers the last answer for the next visit', async () => {
+    fetchWithCsrf.mockResolvedValue({ result: [] });
+    getAccount.mockResolvedValue(createAccount({ hasActiveSubscription: true }));
+    await useMainStore().getAccount();
+    await useMainStore().waitForAccountChecks();
+
+    setActivePinia(createPinia());
+    fetchWithCsrf.mockReturnValue(new Promise(() => {}));
+    const store = useMainStore();
+    await store.getAccount();
+
+    expect(store.cardPaymentChecked).toBe(false);
+    expect(store.hasCardPaymentLikely).toBe(false);
+  });
+
+  it('forgets the last answer on logout', async () => {
+    fetchWithCsrf.mockResolvedValue({ result: [] });
+    getAccount.mockResolvedValue(createAccount({ hasActiveSubscription: true }));
+    const store = useMainStore();
+    await store.getAccount();
+    await store.waitForAccountChecks();
+
+    await store.logout();
+    fetchWithCsrf.mockReturnValue(new Promise(() => {}));
+    await store.getAccount();
+
+    expect(store.hasCardPaymentLikely).toBe(true);
+  });
+});
