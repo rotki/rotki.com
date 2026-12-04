@@ -42,7 +42,7 @@ func newTestHandler(t *testing.T, baseURL string) *Handler {
 	t.Helper()
 	memory := cache.NewMemory()
 	t.Cleanup(memory.Close)
-	redis := cache.NewRedis("", "", testLogger())
+	redis := cache.NewRedis("", "", "", testLogger())
 	h := NewHandler(memory, redis, cache.NewLock(redis, testLogger()), false, testLogger())
 	h.baseURL = baseURL
 	h.now = func() time.Time { return now }
@@ -142,7 +142,7 @@ func TestSkipsInvalidMessages(t *testing.T) {
 func TestReadsDevelopWhenTesting(t *testing.T) {
 	memory := cache.NewMemory()
 	t.Cleanup(memory.Close)
-	redis := cache.NewRedis("", "", testLogger())
+	redis := cache.NewRedis("", "", "", testLogger())
 	h := NewHandler(memory, redis, cache.NewLock(redis, testLogger()), true, testLogger())
 	if h.branch != "develop" {
 		t.Errorf("branch = %q, want develop", h.branch)

@@ -31,7 +31,7 @@ type Deps struct {
 func New(cfg *config.Config, logger *slog.Logger) (*http.Server, *Deps, error) {
 	// Create shared cache infrastructure
 	mem := cache.NewMemory()
-	red := cache.NewRedis(cfg.RedisHost, cfg.RedisPassword, logger)
+	red := cache.NewRedis(cfg.RedisHost, cfg.RedisUsername, cfg.RedisPassword, logger)
 	lck := cache.NewLock(red, logger)
 
 	deps := &Deps{

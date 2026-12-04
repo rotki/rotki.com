@@ -53,6 +53,7 @@ PORT=3000 \
 | `MONERIUM_CLIENT_SECRET` | _(empty)_                  |                         | Monerium OAuth client secret                                               |
 | `MONERIUM_AUTH_BASE_URL` | `https://api.monerium.dev` |                         | Monerium auth API base URL                                                 |
 | `REDIS_HOST`             | _(empty)_                  |                         | Redis address (e.g. `localhost:6379`)                                      |
+| `REDIS_USERNAME`         | _(empty)_                  |                         | Redis ACL user; empty logs in as the `default` user                        |
 | `REDIS_PASSWORD`         | _(empty)_                  |                         | Redis password                                                             |
 | `IMAGE_CACHE_DIR`        | `./image-cache`            |                         | Directory for filesystem image cache                                       |
 | `IPFS_GATEWAYS`          | _(built-in list)_          |                         | Comma-separated https IPFS gateways in fallback order (`internal/ipfs`)    |

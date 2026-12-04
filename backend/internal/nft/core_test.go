@@ -132,7 +132,7 @@ func TestFetchMetadata_CallerDisconnectDoesNotFailOtherWaiters(t *testing.T) {
 
 	logger := slog.New(slog.DiscardHandler)
 	s := &CoreService{
-		cache:      NewCacheManager(cache.NewRedis("", "", logger), logger),
+		cache:      NewCacheManager(cache.NewRedis("", "", "", logger), logger),
 		gateways:   ipfs.NewPool([]string{gateway.URL + "/ipfs/"}, logger),
 		httpClient: http.DefaultClient, // test servers are on loopback, which safedialer blocks
 		inflight:   make(map[string]*inflightRequest),

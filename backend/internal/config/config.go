@@ -28,6 +28,7 @@ type Config struct {
 
 	// Redis
 	RedisHost     string
+	RedisUsername string
 	RedisPassword string
 
 	// Image cache
@@ -109,7 +110,8 @@ func Load() (*Config, error) {
 
 		MoneriumAuthBaseURL: envStr("MONERIUM_AUTH_BASE_URL", "https://api.monerium.dev"),
 
-		RedisHost: envStr("REDIS_HOST", ""),
+		RedisHost:     envStr("REDIS_HOST", ""),
+		RedisUsername: envStr("REDIS_USERNAME", ""),
 
 		ImageCacheDir: envStr("IMAGE_CACHE_DIR", "./image-cache"),
 		IPFSGateways:  ipfsGateways,

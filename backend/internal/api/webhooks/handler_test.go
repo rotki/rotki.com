@@ -28,7 +28,7 @@ func newTestHandler(t *testing.T) *Handler {
 	logger := testLogger()
 	mem := cache.NewMemory()
 	t.Cleanup(mem.Close)
-	red := cache.NewRedis("", "", logger)
+	red := cache.NewRedis("", "", "", logger)
 	lck := cache.NewLock(red, logger)
 
 	releasesHandler := releases.NewHandler(mem, red, lck, logger)

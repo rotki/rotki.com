@@ -14,7 +14,7 @@ import (
 func testCacheManager(t *testing.T) *CacheManager {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
-	redis := cache.NewRedis("", "", logger) // no-op redis
+	redis := cache.NewRedis("", "", "", logger) // no-op redis
 	dir := t.TempDir()
 	return NewCacheManager(dir, redis, logger)
 }
