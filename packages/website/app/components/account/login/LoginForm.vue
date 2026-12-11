@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { LoginFailedReasons, SigilEvents } from '@rotki/sigil';
+import type { LoginFailure } from '~/types/login';
+import { type LoginFailedReason, LoginFailedReasons, SigilEvents } from '@rotki/sigil';
 import { RuiAlert, RuiButton, RuiRevealableTextField, RuiTextField } from '@rotki/ui-library/components';
 import { get, set } from '@vueuse/shared';
-import { onMounted, ref, useTemplateRef } from 'vue';
+import { computed, onMounted, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { z } from 'zod';
 import { navigateTo, useRoute } from '#app';
 import { ClientOnly } from '#components';
 import AuthShell from '~/components/account/AuthShell.vue';
+import LoginUnverifiedNotice from '~/components/account/login/LoginUnverifiedNotice.vue';
 import AltchaWidget from '~/components/common/AltchaWidget.client.vue';
 import ButtonLink from '~/components/common/ButtonLink.vue';
 import { useSigilEvents } from '~/composables/chronicling/use-sigil-events';
@@ -16,11 +18,19 @@ import { useZodForm } from '~/composables/use-zod-form';
 import { useMainStore } from '~/store';
 import { getSingleRouteParam } from '~/utils/query';
 import { getSafeRedirectUrl } from '~/utils/redirect';
+import { tryAgainIn } from '~/utils/wait-time';
+
+const FAILED_REASONS: Record<LoginFailure['reason'], LoginFailedReason> = {
+  error: LoginFailedReasons.SERVER_ERROR,
+  invalid: LoginFailedReasons.INVALID_CREDENTIALS,
+  throttled: LoginFailedReasons.TOO_MANY_ATTEMPTS,
+  unverified: LoginFailedReasons.UNVERIFIED_EMAIL,
+};
 
 const username = ref<string>('');
 const password = ref<string>('');
 const loading = ref<boolean>(false);
-const error = ref<string>('');
+const failure = ref<LoginFailure>();
 const hadError = ref<boolean>(false);
 /** Focusing a field clears only this marking; the alert keeps its text so the form below it does not move. */
 const fieldsMarked = ref<boolean>(false);
@@ -40,6 +50,25 @@ const { login } = useMainStore();
 const route = useRoute();
 const { chronicle } = useSigilEvents();
 
+/** Wrong credentials are the only failure about what the user typed. */
+const invalidCredentials = computed<boolean>(() => get(failure)?.reason === 'invalid');
+
+const alertTitle = computed<string | undefined>(() => {
+  const current = get(failure);
+  if (current?.reason === 'unverified')
+    return t('auth.login.unverified.title');
+  return current?.message;
+});
+
+const alertDescription = computed<string | undefined>(() => {
+  const current = get(failure);
+  if (current?.reason === 'throttled')
+    return current.retryAfter ? tryAgainIn(current.retryAfter, t) : undefined;
+  if (current?.reason === 'invalid')
+    return t('auth.login.alert_error');
+  return undefined;
+});
+
 onMounted(() => {
   chronicle(SigilEvents.LOGIN_STARTED, {});
 });
@@ -52,8 +81,8 @@ function fieldMessages(field: 'username' | 'password'): string[] {
   const own = errors(field);
   if (own.length > 0)
     return own;
-  const serverError = get(error);
-  return serverError && get(fieldsMarked) ? [serverError] : [];
+  const current = get(failure);
+  return current && get(invalidCredentials) && get(fieldsMarked) ? [current.message] : [];
 }
 
 async function performLogin(): Promise<void> {
@@ -61,17 +90,15 @@ async function performLogin(): Promise<void> {
     return;
 
   set(loading, true);
-  set(
-    error,
-    await login({
-      username: get(username),
-      password: get(password),
-      captcha: await get(captcha)?.take(),
-    }),
-  );
+  const result = await login({
+    username: get(username),
+    password: get(password),
+    captcha: await get(captcha)?.take(),
+  });
+  set(failure, result);
   set(loading, false);
 
-  if (!get(error)) {
+  if (!result) {
     chronicle(SigilEvents.LOGIN_COMPLETED, {});
     const redirectUrl = getSingleRouteParam(route.query.redirectUrl);
     if (redirectUrl)
@@ -82,7 +109,7 @@ async function performLogin(): Promise<void> {
   else {
     // The captcha sent with this attempt is used up
     get(captcha)?.reset();
-    chronicle(SigilEvents.LOGIN_FAILED, { reason: LoginFailedReasons.INVALID_CREDENTIALS });
+    chronicle(SigilEvents.LOGIN_FAILED, { reason: FAILED_REASONS[result.reason] });
     set(hadError, true);
     set(fieldsMarked, true);
   }
@@ -153,9 +180,16 @@ async function performLogin(): Promise<void> {
             class="mb-6"
             role="alert"
             type="error"
-            :title="error || undefined"
-            :description="t('auth.login.alert_error')"
-          />
+            :title="alertTitle"
+            :description="alertDescription"
+          >
+            <template
+              v-if="failure?.reason === 'unverified'"
+              #default
+            >
+              <LoginUnverifiedNotice :message="failure.message" />
+            </template>
+          </RuiAlert>
         </div>
       </div>
 

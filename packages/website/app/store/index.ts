@@ -1,6 +1,6 @@
 import type { Account } from '@rotki/card-payment-common/schemas/account';
 import type { ApiResponse } from '@rotki/card-payment-common/schemas/api';
-import type { LoginCredentials } from '~/types/login';
+import type { LoginCredentials, LoginFailure } from '~/types/login';
 import { PaymentMethod, PaymentProvider } from '@rotki/card-payment-common/schemas/subscription';
 import { isSubPending, isSubRequestingUpgrade } from '@rotki/card-payment-common/utils/subscription';
 import { isClient, StorageSerializers, useLocalStorage, useTimeoutFn } from '@vueuse/core';
@@ -201,15 +201,15 @@ export const useMainStore = defineStore('main', () => {
     }
   });
 
-  const login = async (credentials: LoginCredentials): Promise<string> => {
-    const errorMessage = await authApi.login(credentials);
-    if (!errorMessage) {
+  const login = async (credentials: LoginCredentials): Promise<LoginFailure | undefined> => {
+    const failure = await authApi.login(credentials);
+    if (!failure) {
       await getAccount();
     }
     else {
       set(authenticated, false);
     }
-    return errorMessage;
+    return failure;
   };
 
   const { start: startCountdown, stop: stopCountdown } = useTimeoutFn(

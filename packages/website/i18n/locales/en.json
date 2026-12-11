@@ -428,6 +428,10 @@
       "no_account": "No rotki.com account yet?",
       "password_required": "Enter your password.",
       "title": "Sign in",
+      "unverified": {
+        "hint": "If your verification link has expired or never arrived, contact {email}.",
+        "title": "Verify your e-mail address"
+      },
       "username_required": "Enter your e-mail or username."
     },
     "password_changed": {

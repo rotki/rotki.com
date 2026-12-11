@@ -67,6 +67,9 @@ export type SignupFailedReason = EnumValueOf<typeof SignupFailedReasons>;
 
 export const LoginFailedReasons = {
   INVALID_CREDENTIALS: 'invalid_credentials',
+  UNVERIFIED_EMAIL: 'unverified_email',
+  TOO_MANY_ATTEMPTS: 'too_many_attempts',
+  SERVER_ERROR: 'server_error',
 } as const;
 
 export type LoginFailedReason = EnumValueOf<typeof LoginFailedReasons>;

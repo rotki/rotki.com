@@ -72,6 +72,46 @@ test.describe('sign in', () => {
     expect(new URL(page.url()).pathname).toBe('/login');
   });
 
+  test('asks an unverified account to verify, without blaming the credentials', async ({ page }) => {
+    await page.route('**/webapi/login/', async route => route.fulfill({ status: 403, json: { message: 'Verify your email address before signing in.' } }));
+    await page.goto('/login');
+    await waitForHydration(page);
+
+    await page.locator('input#username').first().fill('testuser');
+    await page.locator('input#password').first().fill('right-password');
+    await page.locator('input#password').first().press('Enter');
+
+    const alert = main(page).getByRole('alert');
+    await expect(alert).toContainText('Verify your e-mail address');
+    await expect(alert).toContainText('Verify your email address before signing in.');
+    await expect(alert).toContainText('If your verification link has expired or never arrived, contact support@rotki.com.');
+    await expect(alert.getByRole('link', { name: 'support@rotki.com' })).toHaveAttribute('href', 'mailto:support@rotki.com');
+    await expect(main(page).getByText('separate from the user you created in the rotki app')).toHaveCount(0);
+    await expect(page.locator('input#username').first()).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('input#password').first()).not.toHaveAttribute('aria-invalid', 'true');
+    expect(new URL(page.url()).pathname).toBe('/login');
+  });
+
+  test('says when to try again after too many attempts', async ({ page }) => {
+    await page.route('**/webapi/login/', async route => route.fulfill({
+      headers: { 'Retry-After': '900' },
+      json: { message: 'Too many login attempts. Please try again later.' },
+      status: 429,
+    }));
+    await page.goto('/login');
+    await waitForHydration(page);
+
+    await page.locator('input#username').first().fill('testuser');
+    await page.locator('input#password').first().fill('any-password');
+    await page.locator('input#password').first().press('Enter');
+
+    const alert = main(page).getByRole('alert');
+    await expect(alert).toContainText('Too many login attempts. Please try again later.');
+    await expect(alert).toContainText('You can try again in 15 minutes.');
+    await expect(main(page).getByText('separate from the user you created in the rotki app')).toHaveCount(0);
+    await expect(page.locator('input#username').first()).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   test('keeps the error in place when the user goes back to a field', async ({ page }) => {
     await page.route('**/webapi/login/', async route => route.fulfill({ status: 400, json: { message: 'Unable to log in with provided credentials.' } }));
     await page.goto('/login');
