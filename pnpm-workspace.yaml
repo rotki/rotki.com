@@ -31,7 +31,7 @@ overrides:
   # GHSA-3g3m-2fjr-6pw4: js-beautify and @vercel/nft allow ^13, but pnpm (install
   # and dedupe) keeps the vulnerable 13.0.6. GHSA-qxr8-q827-836c also covers 13.0.7
   # and needs 14.0.6, which their ranges do not allow. Drop this when they move on.
-  glob@^13: 13.0.7
+  glob@^13: 14.0.6
   # GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c: rimraf allows ^14.0.3, but pnpm keeps
   # the vulnerable 14.0.3. Drop this when rimraf moves on.
   glob@^14: 14.0.6
