@@ -101,14 +101,17 @@ async function initialize(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Replaces the pending request with one for the new plan, and only then moves the route and the
+ * summary to it. If the backend refuses (e.g. too many switches), the old request still stands,
+ * so the page keeps showing the plan it belongs to.
+ */
 async function handlePlanChange(newPlan: SelectedPlan): Promise<void> {
   const currencyValue = get(currency);
   if (!currencyValue)
     return;
 
-  const success = await checkoutSwitchPlan(newPlan);
-  if (!success)
-    return;
+  clearError();
 
   const result = await flowSwitchPlan({
     planId: newPlan.planId,
@@ -119,8 +122,11 @@ async function handlePlanChange(newPlan: SelectedPlan): Promise<void> {
   });
 
   if (!result.ok) {
-    setError(t('subscription.error.payment_failure'), paymentFailureMessage(result.error), CheckoutPaymentMethods.CRYPTO);
+    setError(t('subscription.error.plan_change_failed'), paymentFailureMessage(result.error), CheckoutPaymentMethods.CRYPTO);
+    return;
   }
+
+  await checkoutSwitchPlan(newPlan);
 }
 
 /**

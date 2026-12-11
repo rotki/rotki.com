@@ -10,7 +10,7 @@ import { nonEmpty } from '~/utils/non-empty';
 /**
  * Why a payment API call failed.
  *
- * - `Rejected`: the backend refused and wrote the message for the buyer (a decline, a validation).
+ * - `Rejected`: the backend refused and wrote the message for the buyer (a decline, a validation, a rate limit).
  * - `Unverified`: the account has to verify its e-mail address first.
  * - `ServerError`: the server failed or could not be reached, so a charge may have gone through.
  * - `Unexpected`: a bug or a response in an unknown shape. Its message is never shown.
@@ -22,6 +22,8 @@ export type PaymentFailure =
   | Tagged<'Unexpected', { cause: unknown }>;
 
 const UNVERIFIED_MESSAGE = 'You need to first verify your e-mail address.';
+
+const RATE_LIMITED_MESSAGE = 'You have made too many requests. Please wait a while before you try again.';
 
 export function rejected(message: string): PaymentFailure {
   return tag('Rejected')({ message });
@@ -39,11 +41,18 @@ export function toPaymentFailure(cause: unknown): PaymentFailure {
     return unexpected(cause);
   if (cause.status === 403)
     return tag('Unverified')();
+  // A 429 refuses the request before it runs, so nothing was carried out.
+  if (cause.status === 429)
+    return rejected(backendMessage(cause.data) ?? RATE_LIMITED_MESSAGE);
   if (cause.status !== 400)
     return tag('ServerError')({ cause });
 
-  const parsed = ActionResultResponseSchema.safeParse(cause.data);
-  return rejected((parsed.success ? nonEmpty(parsed.data.message) : undefined) ?? SERVER_ERROR_MESSAGE);
+  return rejected(backendMessage(cause.data) ?? SERVER_ERROR_MESSAGE);
+}
+
+function backendMessage(body: unknown): string | undefined {
+  const parsed = ActionResultResponseSchema.safeParse(body);
+  return parsed.success ? nonEmpty(parsed.data.message) : undefined;
 }
 
 /** The copy for a failure; only `Rejected` carries a message from outside this file. */

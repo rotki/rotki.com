@@ -35,7 +35,23 @@ describe('toPaymentFailure', () => {
     expect(toPaymentFailure(createFetchError(403))._tag).toBe('Unverified');
   });
 
-  it.each([404, 429, 500, 502, 503])('reads a %i as a server error', (status) => {
+  it('shows the backend\'s message on a 429, as a refusal', () => {
+    const message = 'You have changed your crypto payment too many times. Please pay the current request or try again in an hour.';
+    const failure = toPaymentFailure(createFetchError(429, { message, result: false }));
+
+    expect(failure).toEqual(rejected(message));
+    expect(paymentFailureMessage(failure)).toBe(message);
+    expect(isOutcomeUnknown(failure)).toBe(false);
+  });
+
+  it('asks the user to wait on a 429 without a message', () => {
+    const failure = toPaymentFailure(createFetchError(429));
+
+    expect(failure._tag).toBe('Rejected');
+    expect(paymentFailureMessage(failure)).toBe('You have made too many requests. Please wait a while before you try again.');
+  });
+
+  it.each([404, 500, 502, 503])('reads a %i as a server error', (status) => {
     expect(toPaymentFailure(createFetchError(status))._tag).toBe('ServerError');
   });
 

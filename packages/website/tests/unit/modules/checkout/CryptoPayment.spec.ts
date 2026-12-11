@@ -1,7 +1,8 @@
 import type { CryptoPayment as CryptoPaymentData } from '~/types';
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
+import { flushPromises } from '@vue/test-utils';
 import { get, set } from '@vueuse/shared';
-import { err, type Result } from 'plainfp/result';
+import { err, ok, type Result } from 'plainfp/result';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import CryptoPayment from '~/modules/checkout/components/crypto/CryptoPayment.vue';
@@ -30,6 +31,8 @@ const {
   clearError,
   setLoading,
   navigateTo,
+  checkoutSwitchPlan,
+  flowSwitchPlan,
 } = await vi.hoisted(async () => {
   const { ref } = await import('vue');
   const { set } = await import('@vueuse/shared');
@@ -52,6 +55,8 @@ const {
       set(checkoutLoading, value);
     }),
     navigateTo: vi.fn(),
+    checkoutSwitchPlan: vi.fn<(plan: unknown) => Promise<boolean>>(),
+    flowSwitchPlan: vi.fn<(params: unknown) => Promise<Result<CryptoPaymentData, PaymentFailure>>>(),
   };
 });
 
@@ -75,7 +80,7 @@ vi.mock('~/modules/checkout/composables/use-checkout', () => ({
     setLoading,
     applyDiscount: vi.fn(),
     ensureInitialized,
-    switchPlan: vi.fn(),
+    switchPlan: checkoutSwitchPlan,
   }),
 }));
 
@@ -84,7 +89,7 @@ vi.mock('~/modules/checkout/composables/use-crypto-payment-flow', () => ({
     paymentData,
     loading: ref(false),
     createPayment,
-    switchPlan: vi.fn(),
+    switchPlan: flowSwitchPlan,
     cancelPayment,
     markTransactionStarted: vi.fn(),
     reset: vi.fn(),
@@ -116,6 +121,8 @@ describe('cryptoPayment.vue', () => {
     ensureInitialized.mockReset();
     createPayment.mockReset();
     cancelPayment.mockReset();
+    checkoutSwitchPlan.mockReset();
+    flowSwitchPlan.mockReset();
   });
 
   it('keeps the user on the page and shows the error when the crypto payment API returns 400', async () => {
@@ -175,5 +182,57 @@ describe('cryptoPayment.vue', () => {
     expect(wrapper.findComponent({ name: 'CheckoutLoadingOverlay' }).props('loading')).toBe(true);
 
     finish(err(rejected('Cancel failed')));
+  });
+
+  describe('changing the plan on the send page', () => {
+    const PENDING: CryptoPaymentData = {
+      chainName: 'ethereum',
+      cryptoAddress: '0xold',
+      cryptocurrency: 'ETH',
+      durationInMonths: 1,
+      finalPriceInCrypto: 0.01,
+      finalPriceInEur: 25,
+      firstPayment: true,
+      hoursForPayment: 24,
+      months: 1,
+      numberOfMonths: 1,
+      startDate: null,
+      subscriptionId: 'sub-1',
+      transactionStarted: false,
+      vat: 0,
+    };
+    const NEW_PLAN = { planId: 6, months: 1, priceInEur: '9', price: '9' };
+
+    async function mountWithPendingPayment() {
+      ensureInitialized.mockResolvedValue(true);
+      createPayment.mockResolvedValue(ok(PENDING));
+      set(paymentData, PENDING);
+      return mountComponent();
+    }
+
+    it('keeps the route and summary on the pending plan when the backend refuses the switch', async () => {
+      const message = 'You have changed your crypto payment too many times. Please pay the current request or try again in an hour.';
+      flowSwitchPlan.mockResolvedValue(err(rejected(message)));
+
+      const wrapper = await mountWithPendingPayment();
+      wrapper.findComponent({ name: 'CryptoSendPage' }).vm.$emit('plan-change', NEW_PLAN);
+      await flushPromises();
+
+      expect(flowSwitchPlan).toHaveBeenCalledWith(expect.objectContaining({ planId: 6 }));
+      expect(checkoutSwitchPlan).not.toHaveBeenCalled();
+      expect(get(error)).toEqual({ title: 'Plan not changed', message });
+    });
+
+    it('moves the route and summary to the new plan once the new request exists', async () => {
+      flowSwitchPlan.mockResolvedValue(ok(PENDING));
+      checkoutSwitchPlan.mockResolvedValue(true);
+
+      const wrapper = await mountWithPendingPayment();
+      wrapper.findComponent({ name: 'CryptoSendPage' }).vm.$emit('plan-change', NEW_PLAN);
+      await flushPromises();
+
+      expect(checkoutSwitchPlan).toHaveBeenCalledWith(NEW_PLAN);
+      expect(get(error)).toBeUndefined();
+    });
   });
 });
