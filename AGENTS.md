@@ -47,6 +47,37 @@ make test-go      # Run Go tests
 - Never type real passwords, card numbers or seed phrases. Never commit `.env` files.
 - When reporting back, say which pages, widths and backend were checked, and what was not.
 
+### Checking the image
+
+Check the Docker image after a change to the `Dockerfile`, the base images or the dependencies (Go modules or JS packages), and before a release. The `Dockerfile` has three stages: the Nuxt build on `node:*-alpine`, the Go build on `golang:*-alpine`, and a `scratch` runtime as user `65532` that holds only the `/server` binary, the static site in `/dist` and the CA certificates. Production builds it in rotkehlchen-infra (`roles/builder_frontend`), which passes the full list of build arguments. The `NUXT_PUBLIC_*` values only end up in the static bundle, so dummy values are fine for a check:
+
+```bash
+docker buildx build --platform amd64 --pull --load \
+  --build-arg NUXT_PUBLIC_BASE_URL=https://rotki.com \
+  --build-arg NUXT_PUBLIC_RECAPTCHA_SITE_KEY=dummy \
+  --build-arg NUXT_PUBLIC_WALLET_CONNECT_PROJECT_ID=dummy \
+  --build-arg NUXT_PUBLIC_GOOGLE_CLIENT_ID=dummy \
+  --build-arg NUXT_PUBLIC_MONERIUM_AUTH_BASE_URL=https://example.invalid \
+  --build-arg NUXT_PUBLIC_MONERIUM_AUTHORIZATION_CODE_FLOW_CLIENT_ID=dummy \
+  -t local/rotki-com:check .
+trivy image --scanners vuln,secret,misconfig local/rotki-com:check
+CI=true dive --ci --lowestEfficiency=0.95 --highestUserWastedPercent=0.05 local/rotki-com:check
+(cd backend && govulncheck ./...)
+docker image inspect -f '{{.Config.User}}' local/rotki-com:check
+cid=$(docker create local/rotki-com:check)
+docker export "$cid" | tar -t | grep -E '\.map$|(^|/)\.env|/node_modules/|(^|/)\.git/'
+docker rm "$cid"
+```
+
+Expect no trivy findings, dive at 100% efficiency, an image of about 75 MB, the user `65532:65532`, and no output from the `grep`. What each tool covers and misses:
+
+- trivy reads the module list embedded in the Go binary and the Go version it was built with. The runtime is `scratch`, so there are no OS packages: a standard library finding means the `golang` image and the `go` directive in `backend/go.mod` need the next patch release. trivy reports a vulnerable module whether or not the code calls it.
+- trivy's database can lack advisories that exist only in the Go vulnerability database, so run govulncheck as well. Run it on the source, in `backend/`, not on the binary: it reports what the code reaches, while binary mode (`-mode=binary`) also flags packages that are linked but never imported. On the source it checks the standard library of your local `go`, so use the same patch release as the image (`go version -m` on `/server` from the export shows which one that is).
+- The `tar -t` listing catches build leftovers: source maps, env files, `node_modules` or git metadata. The build emits no source maps (Nuxt's production default, and `sourcemap: false` in `packages/card-payment/vite.config.ts`); keep it that way. Outside `/dist`, expect only `/server`, `/image-cache`, the CA bundle and the entries `docker create` adds (`.dockerenv`, `dev/`, `etc/hosts` and the like). Nuxt names some chunks `virtual_nuxt_node_modules_...`; those are not leftovers, which is why the pattern matches `/node_modules/` only.
+- The JS dependencies never reach the runtime image, only the static files they build, so the image scans do not cover them. Renovate opens security alert PRs for them right away (see "Dependency updates" in [README.md](README.md#dependency-updates)), and each security override in `pnpm-workspace.yaml` names the advisory it fixes.
+
+In the pull request, report each tool's result. For a finding left in place, say which one and why it is acceptable (nothing reaches it, the fix has no release yet, or the advisory was withdrawn).
+
 ### Release Management
 
 ```bash
