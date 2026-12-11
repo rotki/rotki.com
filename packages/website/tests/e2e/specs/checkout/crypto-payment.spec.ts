@@ -64,6 +64,27 @@ test.describe('new crypto payment', () => {
     });
   });
 
+  test.describe('when the backend refuses a plan switch', () => {
+    const message = 'You have changed your crypto payment too many times. Please pay the current request or try again in an hour.';
+    test.use({ backendScenario: { deletePending: { message, status: 429 } } });
+
+    test('shows the backend message and keeps the pending plan', async ({ backend, page }) => {
+      await page.goto('/checkout/pay/crypto?planId=3&currency=ethereum:ETH');
+      await expect(page.getByTestId('change-plan')).toBeVisible();
+
+      await page.getByTestId('change-plan').click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('checkbox', { name: /I confirm that no payment has been sent/ }).check();
+      await dialog.getByRole('button', { name: 'Choose Plan' }).click();
+
+      await expect(page.getByText('Plan not changed', { exact: true })).toBeVisible();
+      await expect(page.getByText(message)).toBeVisible();
+      await expect(page).toHaveURL(/[?&]planId=3(&|$)/);
+      expect(backend.callsTo('DELETE', '/webapi/2/crypto/payment/pending/')).toHaveLength(1);
+      expect(backend.callsTo('POST', '/webapi/2/crypto/payments')).toHaveLength(1);
+    });
+  });
+
   test.describe('when the account e-mail is unverified', () => {
     test.use({ backendScenario: { createPayment: { status: 403 } } });
 
