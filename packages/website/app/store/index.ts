@@ -50,7 +50,7 @@ export const useMainStore = defineStore('main', () => {
   // API composables
   const accountApi = useAccountApi();
   const authApi = useAuthApi();
-  const { userSubscriptions, refresh: refreshSubscriptions } = useUserSubscriptions();
+  const { userSubscriptions, refresh: refreshSubscriptions, reset: resetSubscriptions } = useUserSubscriptions();
   const { onRefresh } = useAccountRefresh();
 
   async function fetchBraintreePaymentAvailability(): Promise<void> {
@@ -201,7 +201,12 @@ export const useMainStore = defineStore('main', () => {
     }
   });
 
+  /**
+   * Drops the subscriptions list first: the one fetched on the login page is empty, and Overview would
+   * show the upgrade card until the user's own list loads.
+   */
   const login = async (credentials: LoginCredentials): Promise<LoginFailure | undefined> => {
+    await resetSubscriptions();
     const failure = await authApi.login(credentials);
     if (!failure) {
       await getAccount();
@@ -234,6 +239,7 @@ export const useMainStore = defineStore('main', () => {
     set(cardPaymentChecked, false);
     accountChecks = undefined;
     set(lastHasCardPayment, undefined);
+    await resetSubscriptions();
     clearPendingSubscriptionId();
   }
 

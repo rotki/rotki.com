@@ -64,4 +64,18 @@ describe('useUserSubscriptions initialLoading', () => {
     await pending;
     expect(initialLoading.value).toBe(false);
   });
+
+  it('waits for a fresh fetch after a reset', async () => {
+    mockFetchWithCsrf.mockResolvedValue({ result: [] });
+    const useUserSubscriptions = await loadComposable();
+
+    const { initialLoading, refresh, reset } = useUserSubscriptions();
+    await vi.waitFor(() => expect(initialLoading.value).toBe(false));
+
+    await reset();
+    expect(initialLoading.value).toBe(true);
+
+    await refresh();
+    expect(initialLoading.value).toBe(false);
+  });
 });

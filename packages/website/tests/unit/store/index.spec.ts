@@ -4,9 +4,11 @@ import { ref } from 'vue';
 import { useMainStore } from '~/store';
 import { createAccount } from '../components/account/home/account-fixture';
 
-const { fetchWithCsrf, getAccount } = vi.hoisted(() => ({
+const { fetchWithCsrf, getAccount, login, resetSubscriptions } = vi.hoisted(() => ({
   fetchWithCsrf: vi.fn(),
   getAccount: vi.fn(),
+  login: vi.fn(),
+  resetSubscriptions: vi.fn(),
 }));
 
 vi.mock('~/composables/account/use-account-api', () => ({
@@ -14,12 +16,13 @@ vi.mock('~/composables/account/use-account-api', () => ({
 }));
 
 vi.mock('~/composables/account/use-auth-api', () => ({
-  useAuthApi: () => ({ login: vi.fn(), logout: vi.fn() }),
+  useAuthApi: () => ({ login, logout: vi.fn() }),
 }));
 
 vi.mock('~/composables/subscription/use-user-subscriptions', () => ({
   useUserSubscriptions: () => ({
     refresh: vi.fn(),
+    reset: resetSubscriptions,
     userSubscriptions: ref([]),
   }),
 }));
@@ -214,5 +217,35 @@ describe('main store card payment guess', () => {
     await store.getAccount();
 
     expect(store.hasCardPaymentLikely).toBe(true);
+  });
+});
+
+describe('main store subscriptions on login and logout', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    getAccount.mockReset();
+    login.mockReset();
+    resetSubscriptions.mockReset();
+  });
+
+  it('drops the signed-out subscriptions list before loading the account', async () => {
+    login.mockResolvedValue(undefined);
+    getAccount.mockImplementation(async () => {
+      expect(resetSubscriptions).toHaveBeenCalledOnce();
+      return createAccount();
+    });
+    const store = useMainStore();
+
+    await store.login({ password: 'test', username: 'test' });
+
+    expect(getAccount).toHaveBeenCalledOnce();
+  });
+
+  it('drops the subscriptions list on logout', async () => {
+    const store = useMainStore();
+
+    await store.logout();
+
+    expect(resetSubscriptions).toHaveBeenCalledOnce();
   });
 });

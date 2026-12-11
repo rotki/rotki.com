@@ -3,7 +3,7 @@ import { type Subscription as UserSubscription, type UserSubscriptions, UserSubs
 import { isCancelledButActive, isSubActive, isSubPending, isSubRequestingUpgrade } from '@rotki/card-payment-common/utils/subscription';
 import { get } from '@vueuse/shared';
 import { computed, type ComputedRef, readonly, type Ref, watch } from 'vue';
-import { useAsyncData } from '#app';
+import { clearNuxtData, useAsyncData, useNuxtApp } from '#app';
 import { useAuthHintCookie, useFetchWithCsrf } from '~/composables/use-fetch-with-csrf';
 import { useLogger } from '~/utils/use-logger';
 
@@ -13,8 +13,11 @@ interface UseUserSubscriptionsReturn {
   initialLoading: Readonly<Ref<boolean>>;
   loading: Readonly<Ref<boolean>>;
   refresh: () => Promise<void>;
+  reset: () => Promise<void>;
   userSubscriptions: Readonly<Ref<UserSubscription[]>>;
 }
+
+const SUBSCRIPTIONS_KEY = 'user-subscriptions';
 
 /**
  * Composable for managing user subscriptions with auto-loading and caching
@@ -22,6 +25,7 @@ interface UseUserSubscriptionsReturn {
  */
 export function useUserSubscriptions(): UseUserSubscriptionsReturn {
   const logger = useLogger('subscriptions');
+  const nuxtApp = useNuxtApp();
   const { fetchWithCsrf } = useFetchWithCsrf();
   const authHint = useAuthHintCookie();
 
@@ -31,7 +35,7 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     pending: loading,
     refresh,
   } = useAsyncData<UserSubscription[] | undefined>(
-    'user-subscriptions',
+    SUBSCRIPTIONS_KEY,
     async () => {
       if (!get(authHint)) {
         return [];
@@ -84,6 +88,17 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     get(userSubscriptions).find(sub => isSubActive(sub) || isCancelledButActive(sub) || isSubPending(sub) || isSubRequestingUpgrade(sub)),
   );
 
+  /**
+   * Drops the shared list so the next reader waits for a fresh fetch. The list fetched while signed out
+   * is empty, and the list of a signed-out user belongs to someone else, so login and logout call this.
+   * Runs in the app context because the session timeout calls logout outside of setup.
+   */
+  async function reset(): Promise<void> {
+    await nuxtApp.runWithContext(() => {
+      clearNuxtData(SUBSCRIPTIONS_KEY);
+    });
+  }
+
   watch(error, (newError) => {
     if (newError) {
       logger.error('Subscription fetch error:', newError);
@@ -96,6 +111,7 @@ export function useUserSubscriptions(): UseUserSubscriptionsReturn {
     initialLoading,
     loading: readonly(loading),
     refresh,
+    reset,
     userSubscriptions,
   };
 }
