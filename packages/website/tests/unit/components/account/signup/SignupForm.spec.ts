@@ -191,6 +191,20 @@ describe('signup form when the backend cannot take the signup', () => {
     expect(requests).toBe(1);
   });
 
+  it('uses its own copy when the backend answers without creating the account or naming a field', async () => {
+    const { BACKEND_URL } = import.meta.env;
+    server.use(
+      http.post(`${BACKEND_URL}/webapi/signup/`, () => HttpResponse.json({ result: false })),
+    );
+
+    const wrapper = await mountSignupForm();
+    await wrapper.get('[data-testid="finish"]').trigger('click');
+
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="signup-failure"]').text()).toContain('We could not create your account. Please try again later.');
+    });
+  });
+
   it('uses its own copy for an error page that is not JSON', async () => {
     const { BACKEND_URL } = import.meta.env;
     server.use(
