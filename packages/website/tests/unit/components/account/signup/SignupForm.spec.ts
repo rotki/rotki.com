@@ -167,6 +167,45 @@ describe('signup form', () => {
   });
 });
 
+describe('signup form when the backend cannot take the signup', () => {
+  it.each([
+    { status: 503, body: { message: 'New signups are temporarily paused. Please try again later.' } },
+    { status: 429, body: { allowed_in: 600, message: 'Verification emails are at capacity. Please try again later.' } },
+    { status: 400, body: { message: 'Failed to create account. Contact support at info@rotki.com to get more information' } },
+  ])('shows the backend message of a $status, asking once', async ({ status, body }) => {
+    let requests = 0;
+    const { BACKEND_URL } = import.meta.env;
+    server.use(
+      http.post(`${BACKEND_URL}/webapi/signup/`, () => {
+        requests += 1;
+        return HttpResponse.json(body, { status });
+      }),
+    );
+
+    const wrapper = await mountSignupForm();
+    await wrapper.get('[data-testid="finish"]').trigger('click');
+
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="signup-failure"]').text()).toContain(body.message);
+    });
+    expect(requests).toBe(1);
+  });
+
+  it('uses its own copy for an error page that is not JSON', async () => {
+    const { BACKEND_URL } = import.meta.env;
+    server.use(
+      http.post(`${BACKEND_URL}/webapi/signup/`, () => new HttpResponse('<h1>Service Unavailable</h1>', { headers: { 'Content-Type': 'text/html' }, status: 503 })),
+    );
+
+    const wrapper = await mountSignupForm();
+    await wrapper.get('[data-testid="finish"]').trigger('click');
+
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="signup-failure"]').text()).toContain('We could not create your account. Please try again later.');
+    });
+  });
+});
+
 describe('signup invoice details', () => {
   it('keeps signup available when newsletter consent is unchecked', async () => {
     const wrapper = await mountInvoiceDetails();

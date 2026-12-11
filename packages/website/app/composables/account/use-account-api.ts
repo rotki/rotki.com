@@ -17,8 +17,8 @@ import {
   UpdateProfileResponse,
 } from '~/types';
 import { createErrorResult, createSuccessResult, isUnauthorizedError, logParseFailure } from '~/utils/api-error-handling';
-import { formatSeconds } from '~/utils/text';
 import { useLogger } from '~/utils/use-logger';
+import { tryAgainIn } from '~/utils/wait-time';
 
 /**
  * Account management API composable
@@ -183,22 +183,8 @@ export function useAccountApi() {
    */
   const resendVerificationCode = async (t: ComposerTranslation): Promise<ActionResult> => {
     const onError = (data: ResendVerificationResponse) => {
-      let message = data.message;
-      if (isDefined(data.allowedIn)) {
-        const formatted = formatSeconds(data.allowedIn);
-        const formattedMessage = [];
-        if (formatted.minutes) {
-          formattedMessage.push(t('account.unverified_email.message.time.minutes', { number: formatted.minutes }));
-        }
-
-        if (formatted.seconds) {
-          formattedMessage.push(t('account.unverified_email.message.time.seconds', { number: formatted.seconds }));
-        }
-
-        message += `\n${t('account.unverified_email.message.try_again', {
-          time: formattedMessage.join(' '),
-        })}`;
-      }
+      const lines = [data.message, isDefined(data.allowedIn) ? tryAgainIn(data.allowedIn, t) : undefined];
+      const message = lines.filter(line => !!line).join('\n');
 
       return {
         message,

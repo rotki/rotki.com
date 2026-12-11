@@ -413,4 +413,48 @@ test.describe('signup test', () => {
     await postalInput.fill('105102');
     await expect(page.locator('#postal .details .text-rui-error')).not.toBeVisible();
   });
+
+  test.describe('when the backend cannot take the signup', () => {
+    test.beforeEach(async ({ page }) => {
+      await installFakeRecaptcha(page);
+    });
+
+    for (const { reason, status, body } of [
+      { reason: 'signups are paused', status: 503, body: { message: 'New signups are temporarily paused. Please try again later.' } },
+      { reason: 'verification e-mails are at capacity', status: 429, body: { allowed_in: 6582, message: 'Verification emails are at capacity. Please try again later.' } },
+    ]) {
+      test(`shows the backend message once when ${reason}`, async ({ page }) => {
+        let requests = 0;
+        await page.route('**/webapi/signup/', async (route) => {
+          requests += 1;
+          await route.fulfill({ json: body, status });
+        });
+        await page.goto('/signup');
+        await waitForSignupForm(page);
+        await completeAccountStep(page);
+        await fillInvoiceStep(page, 'Country');
+        await passCaptcha(page);
+        await page.getByTestId('submit-button').first().click();
+
+        const alert = page.getByTestId('signup-failure');
+        await expect(alert).toContainText('Account not created');
+        await expect(alert).toContainText(body.message);
+        await expect(page).toHaveURL(/\/signup/);
+        await expect(page.getByTestId('submit-button').first()).toBeEnabled();
+        expect(requests).toBe(1);
+      });
+    }
+
+    test('falls back to its own copy when the error page is not JSON', async ({ page }) => {
+      await page.route('**/webapi/signup/', async route => route.fulfill({ body: '<h1>503 Service Unavailable</h1>', contentType: 'text/html', status: 503 }));
+      await page.goto('/signup');
+      await waitForSignupForm(page);
+      await completeAccountStep(page);
+      await fillInvoiceStep(page, 'Country');
+      await passCaptcha(page);
+      await page.getByTestId('submit-button').first().click();
+
+      await expect(page.getByTestId('signup-failure')).toContainText('We could not create your account. Please try again later.');
+    });
+  });
 });

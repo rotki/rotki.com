@@ -3,9 +3,11 @@ import type { ApiResponse } from '@rotki/card-payment-common/schemas/api';
 import type { ValidationErrors } from '~/types/common';
 import type { SignupAccountPayload, SignupInvoicePayload, SignupPayload } from '~/types/signup';
 import { SigilEvents, SignupFailedReasons } from '@rotki/sigil';
+import { RuiAlert } from '@rotki/ui-library/components';
 import { get, set } from '@vueuse/shared';
 import { FetchError } from 'ofetch';
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, useTemplateRef, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { navigateTo, useRoute } from '#app';
 import SignupAccount from '~/components/account/signup/SignupAccount.vue';
 import SignupAside from '~/components/account/signup/SignupAside.vue';
@@ -14,9 +16,12 @@ import SignupSteps from '~/components/account/signup/SignupSteps.vue';
 import { useSigilEvents } from '~/composables/chronicling/use-sigil-events';
 import { useFetchWithCsrf } from '~/composables/use-fetch-with-csrf';
 import { useRedirectUrl } from '~/composables/use-redirect-url';
+import { nonEmpty } from '~/utils/non-empty';
 import { getSingleRouteParam } from '~/utils/query';
 import { getSafeRedirectUrl } from '~/utils/redirect';
+import { tryAgainIn } from '~/utils/wait-time';
 
+const { t } = useI18n({ useScope: 'global' });
 const route = useRoute();
 
 const accountForm = ref<SignupAccountPayload>({
@@ -42,6 +47,9 @@ const invoiceForm = ref<SignupInvoicePayload>({
 const loading = ref<boolean>(false);
 const externalResults = ref<ValidationErrors>({});
 const step = ref<number>(1);
+/** Why the backend did not create the account, when it is not about a field. */
+const failure = ref<string>();
+const failureAlert = useTemplateRef<HTMLElement>('failureAlert');
 
 const { fetchWithCsrf } = useFetchWithCsrf();
 const { saveRedirectUrl } = useRedirectUrl();
@@ -49,6 +57,7 @@ const { chronicle } = useSigilEvents();
 
 async function signup(recaptchaToken: string): Promise<void> {
   set(loading, true);
+  set(failure, undefined);
 
   const payload: SignupPayload = {
     ...get(accountForm),
@@ -60,6 +69,8 @@ async function signup(recaptchaToken: string): Promise<void> {
       ApiResponse<boolean, ValidationErrors>
     >('/webapi/signup/', {
       method: 'POST',
+      // Creates the account with a one-time captcha token, so it must not be sent twice.
+      retry: false,
       body: {
         captcha: recaptchaToken,
         ...payload,
@@ -81,6 +92,10 @@ async function signup(recaptchaToken: string): Promise<void> {
       chronicle(SigilEvents.SIGNUP_FAILED, { reason: SignupFailedReasons.VALIDATION });
       setErrors(message);
     }
+    else {
+      chronicle(SigilEvents.SIGNUP_FAILED, { reason: SignupFailedReasons.SERVER_ERROR });
+      set(failure, t('auth.signup.error.failed'));
+    }
   }
   catch (error: any) {
     if (
@@ -94,9 +109,22 @@ async function signup(recaptchaToken: string): Promise<void> {
     }
     else {
       chronicle(SigilEvents.SIGNUP_FAILED, { reason: SignupFailedReasons.SERVER_ERROR });
+      set(failure, signupFailureMessage(error));
     }
   }
   set(loading, false);
+}
+
+/**
+ * The backend writes its own message when it refuses a signup it could not take: signups paused
+ * (503), the daily verification e-mails used up (429) or the account not saved (400).
+ */
+function signupFailureMessage(error: unknown): string {
+  if (!(error instanceof FetchError) || typeof error.data?.message !== 'string')
+    return t('auth.signup.error.failed');
+  const message = nonEmpty(error.data.message) ?? t('auth.signup.error.failed');
+  const allowedIn: unknown = error.data.allowedIn;
+  return typeof allowedIn === 'number' && allowedIn > 0 ? `${message} ${tryAgainIn(allowedIn, t)}` : message;
 }
 
 function back(): void {
@@ -112,6 +140,12 @@ function setErrors(errors: ValidationErrors): void {
   const accountFields = Object.keys(get(accountForm));
   set(step, Object.keys(errors).some(key => accountFields.includes(key)) ? 1 : 2);
 }
+
+// The alert sits above the form, far from the submit button the user just pressed.
+watch(failure, (message) => {
+  if (message)
+    get(failureAlert)?.scrollIntoView({ block: 'center' });
+}, { flush: 'post' });
 
 onMounted(() => {
   chronicle(SigilEvents.SIGNUP_STARTED, {});
@@ -134,6 +168,21 @@ onMounted(() => {
           class="mb-6 md:mb-8"
           :step="step"
         />
+
+        <div
+          v-if="failure"
+          ref="failureAlert"
+          role="alert"
+          class="mb-6 scroll-mt-24"
+          data-testid="signup-failure"
+        >
+          <RuiAlert
+            type="error"
+            :title="t('auth.signup.error.title')"
+          >
+            {{ failure }}
+          </RuiAlert>
+        </div>
 
         <!-- Kept alive so going back to step 1 keeps step 2's fields and solved captcha. -->
         <KeepAlive>

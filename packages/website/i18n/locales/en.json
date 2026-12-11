@@ -287,12 +287,7 @@
       "message": {
         "description": "Your e-mail address has not been verified. Check your mailbox for the activation e-mail.",
         "error": "Failed to send activation e-mail",
-        "success": "New activation e-mail has been sent",
-        "time": {
-          "minutes": "{number} minutes",
-          "seconds": "{number} seconds"
-        },
-        "try_again": "Try again in {time}"
+        "success": "New activation e-mail has been sent"
       },
       "resend": "Re-send activation e-mail"
     },
@@ -536,6 +531,10 @@
           "vat_id": "VAT ID",
           "vat_id_hint": "Optional. Added to company invoices."
         }
+      },
+      "error": {
+        "failed": "We could not create your account. Please try again later.",
+        "title": "Account not created"
       },
       "invoice": {
         "address_section": "Billing address",
@@ -1737,6 +1736,12 @@
       },
       "title": "Vision"
     }
+  },
+  "wait_time": {
+    "hours": "{count} hour | {count} hours",
+    "minutes": "{count} minute | {count} minutes",
+    "seconds": "{count} second | {count} seconds",
+    "try_again": "You can try again in {time}."
   },
   "payment_methods": {
     "title": "Payment Methods",

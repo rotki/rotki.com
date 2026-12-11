@@ -12,6 +12,35 @@ function main(page: Page) {
   return page.getByRole('main');
 }
 
+test.describe('resending the verification e-mail', () => {
+  test.use({ backendScenario: { account: { ...defaultAccount(), email_confirmed: false } } });
+
+  test('says when verification e-mails are paused', async ({ page }) => {
+    await page.route('**/webapi/email-verification/', async route => route.fulfill({
+      json: { message: 'Verification emails are temporarily paused. Please try again later.' },
+      status: 503,
+    }));
+    await open(page, '/home/subscription');
+
+    await page.getByRole('button', { name: 'Re-send activation e-mail' }).click();
+
+    await expect(page.getByText('Verification emails are temporarily paused. Please try again later.')).toBeVisible();
+  });
+
+  test('says when verification e-mails are at capacity, and for how long', async ({ page }) => {
+    await page.route('**/webapi/email-verification/', async route => route.fulfill({
+      json: { allowed_in: 600, message: 'Verification emails are at capacity. Please try again later.' },
+      status: 429,
+    }));
+    await open(page, '/home/subscription');
+
+    await page.getByRole('button', { name: 'Re-send activation e-mail' }).click();
+
+    await expect(page.getByText('Verification emails are at capacity. Please try again later.')).toBeVisible();
+    await expect(page.getByText('You can try again in 10 minutes.')).toBeVisible();
+  });
+});
+
 test.describe('account layout', () => {
   test('names the account in the sidebar and titles each tab', async ({ page }) => {
     await open(page, '/home/account-details');

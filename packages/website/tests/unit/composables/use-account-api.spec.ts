@@ -1,6 +1,9 @@
 import type { Account, Address } from '@rotki/card-payment-common/schemas/account';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createI18n } from 'vue-i18n';
+import en from '~~/i18n/locales/en.json';
 import { useAccountApi } from '~/composables/account/use-account-api';
+import { createFetchError } from '../../utils';
 
 const mockFetchWithCsrf = vi.hoisted(() => vi.fn());
 
@@ -77,6 +80,21 @@ describe('useAccountApi', () => {
         newsletterConsent: true,
       },
       success: true,
+    });
+  });
+
+  describe('resendVerificationCode', () => {
+    const { t } = createI18n({ legacy: false, locale: 'en-US', messages: { 'en-US': en } }).global;
+
+    it.each([
+      ['paused (503)', 503, { message: 'Verification emails are temporarily paused. Please try again later.' }, 'Verification emails are temporarily paused. Please try again later.'],
+      ['at capacity (429)', 429, { allowedIn: 6582, message: 'Verification emails are at capacity. Please try again later.' }, 'Verification emails are at capacity. Please try again later.\nYou can try again in 1 hour 50 minutes.'],
+      ['limited without a message', 429, { allowedIn: 30 }, 'You can try again in 30 seconds.'],
+    ])('shows the backend reason when %s', async (_, status, body, expected) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      mockFetchWithCsrf.mockRejectedValueOnce(createFetchError(status, body));
+
+      await expect(useAccountApi().resendVerificationCode(t)).resolves.toEqual({ message: expected, success: false });
     });
   });
 });
