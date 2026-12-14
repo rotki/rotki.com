@@ -11,6 +11,7 @@ import (
 	"github.com/rotki/rotki.com/backend/internal/api/appconfig"
 	"github.com/rotki/rotki.com/backend/internal/api/csp"
 	"github.com/rotki/rotki.com/backend/internal/api/ens"
+	"github.com/rotki/rotki.com/backend/internal/api/envjs"
 	"github.com/rotki/rotki.com/backend/internal/api/icons"
 	"github.com/rotki/rotki.com/backend/internal/api/logo"
 	"github.com/rotki/rotki.com/backend/internal/api/messages"
@@ -69,6 +70,10 @@ func Register(mux *http.ServeMux, cfg *config.Config, logger *slog.Logger, mem *
 
 	// Runtime app config (feature flags)
 	mux.Handle("GET /api/config", appconfig.NewHandler(cfg, logger))
+
+	// Public values the pages read before they start (client IDs, site keys).
+	// Registered in dev mode too, ahead of the Nuxt proxy.
+	mux.Handle("GET /env.js", envjs.NewHandler(cfg))
 
 	// CSP violation reporting
 	mux.Handle("POST /api/csp/violation", csp.NewHandler(logger))

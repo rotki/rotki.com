@@ -44,33 +44,37 @@ PORT=3000 \
 
 ## Environment Variables
 
-| Variable                 | Default                    | Dev default             | Description                                                                |
-| ------------------------ | -------------------------- | ----------------------- | -------------------------------------------------------------------------- |
-| `PORT`                   | `4000`                     | `3000`                  | HTTP listen port                                                           |
-| `STATIC_DIR`             | `./dist`                   | `./dist`                | Path to Nuxt-generated static files                                        |
-| `BASE_URL`               | `http://localhost:{PORT}`  | `http://localhost:3000` | Public base URL                                                            |
-| `GOOGLE_CLIENT_SECRET`   | _(empty)_                  |                         | Google OAuth client secret                                                 |
-| `MONERIUM_CLIENT_SECRET` | _(empty)_                  |                         | Monerium OAuth client secret                                               |
-| `MONERIUM_AUTH_BASE_URL` | `https://api.monerium.dev` |                         | Monerium auth API base URL                                                 |
-| `REDIS_HOST`             | _(empty)_                  |                         | Redis address (e.g. `localhost:6379`)                                      |
-| `REDIS_USERNAME`         | _(empty)_                  |                         | Redis ACL user; empty logs in as the `default` user                        |
-| `REDIS_PASSWORD`         | _(empty)_                  |                         | Redis password                                                             |
-| `IMAGE_CACHE_DIR`        | `./image-cache`            |                         | Directory for filesystem image cache                                       |
-| `IPFS_GATEWAYS`          | _(built-in list)_          |                         | Comma-separated https IPFS gateways in fallback order (`internal/ipfs`)    |
-| `DEV_MODE`               | `false`                    |                         | Enable dev-only features (changes defaults below)                          |
-| `NUXT_DEV_URL`           | _(empty)_                  | `http://localhost:3001` | Nuxt dev server URL — proxies pages/assets instead of serving static files |
-| `PROXY_DOMAIN`           | _(empty)_                  |                         | Dev only: backend domain for the `/webapi` + `/media` reverse proxy        |
-| `PROXY_INSECURE`         | `false`                    |                         | Dev only: use HTTP instead of HTTPS for that proxy                         |
-| `TLS_SKIP_VERIFY`        | `false`                    |                         | Skip TLS certificate verification for backend API calls (NFT config)       |
-| `LOG_LEVEL`              | `info`                     |                         | Log level: `debug`, `info`, `warn`, `error`                                |
-| `GITHUB_WEBHOOK_SECRET`  | _(empty)_                  |                         | Shared secret for GitHub webhook signature verification                    |
-| `SPONSORSHIP_ENABLED`    | `false`                    |                         | Expose sponsorship as enabled via `/api/config` (frontend feature flag)    |
-| `MAINTENANCE`            | `false`                    |                         | Expose maintenance mode via `/api/config` (frontend feature flag)          |
-| `TESTING`                | `false`                    |                         | Expose testing mode via `/api/config` (frontend feature flag)              |
-| `CAMPAIGN_CODE`          | _(empty)_                  |                         | Sitewide discount campaign code exposed via `/api/config`                  |
-| `CAMPAIGN_PERCENT`       | `0`                        |                         | Campaign percentage off (1-100, required when `CAMPAIGN_CODE` is set)      |
-| `CAMPAIGN_START`         | _(empty)_                  |                         | Campaign start (RFC 3339, e.g. `2026-07-01T00:00:00Z`; empty = unbounded)  |
-| `CAMPAIGN_END`           | _(empty)_                  |                         | Campaign end (RFC 3339; empty = unbounded)                                 |
+| Variable                    | Default                    | Dev default             | Description                                                                |
+| --------------------------- | -------------------------- | ----------------------- | -------------------------------------------------------------------------- |
+| `PORT`                      | `4000`                     | `3000`                  | HTTP listen port                                                           |
+| `STATIC_DIR`                | `./dist`                   | `./dist`                | Path to Nuxt-generated static files                                        |
+| `BASE_URL`                  | `http://localhost:{PORT}`  | `http://localhost:3000` | Public base URL                                                            |
+| `GOOGLE_CLIENT_SECRET`      | _(empty)_                  |                         | Google OAuth client secret                                                 |
+| `MONERIUM_CLIENT_SECRET`    | _(empty)_                  |                         | Monerium OAuth client secret                                               |
+| `MONERIUM_AUTH_BASE_URL`    | `https://api.monerium.dev` |                         | Monerium auth API base URL, for the token exchange and in `/env.js`        |
+| `MONERIUM_CLIENT_ID`        | _(empty)_                  |                         | Monerium authorization code flow client ID, in `/env.js`                   |
+| `GOOGLE_CLIENT_ID`          | _(empty)_                  |                         | Google OAuth client ID, in `/env.js`                                       |
+| `RECAPTCHA_SITE_KEY`        | _(empty)_                  |                         | reCAPTCHA site key, in `/env.js`                                           |
+| `WALLET_CONNECT_PROJECT_ID` | _(empty)_                  |                         | WalletConnect project ID, in `/env.js`                                     |
+| `REDIS_HOST`                | _(empty)_                  |                         | Redis address (e.g. `localhost:6379`)                                      |
+| `REDIS_USERNAME`            | _(empty)_                  |                         | Redis ACL user; empty logs in as the `default` user                        |
+| `REDIS_PASSWORD`            | _(empty)_                  |                         | Redis password                                                             |
+| `IMAGE_CACHE_DIR`           | `./image-cache`            |                         | Directory for filesystem image cache                                       |
+| `IPFS_GATEWAYS`             | _(built-in list)_          |                         | Comma-separated https IPFS gateways in fallback order (`internal/ipfs`)    |
+| `DEV_MODE`                  | `false`                    |                         | Enable dev-only features (changes defaults below)                          |
+| `NUXT_DEV_URL`              | _(empty)_                  | `http://localhost:3001` | Nuxt dev server URL — proxies pages/assets instead of serving static files |
+| `PROXY_DOMAIN`              | _(empty)_                  |                         | Dev only: backend domain for the `/webapi` + `/media` reverse proxy        |
+| `PROXY_INSECURE`            | `false`                    |                         | Dev only: use HTTP instead of HTTPS for that proxy                         |
+| `TLS_SKIP_VERIFY`           | `false`                    |                         | Skip TLS certificate verification for backend API calls (NFT config)       |
+| `LOG_LEVEL`                 | `info`                     |                         | Log level: `debug`, `info`, `warn`, `error`                                |
+| `GITHUB_WEBHOOK_SECRET`     | _(empty)_                  |                         | Shared secret for GitHub webhook signature verification                    |
+| `SPONSORSHIP_ENABLED`       | `false`                    |                         | Expose sponsorship as enabled via `/api/config` (frontend feature flag)    |
+| `MAINTENANCE`               | `false`                    |                         | Expose maintenance mode via `/api/config` (frontend feature flag)          |
+| `TESTING`                   | `false`                    |                         | Expose testing mode via `/api/config` (frontend feature flag)              |
+| `CAMPAIGN_CODE`             | _(empty)_                  |                         | Sitewide discount campaign code exposed via `/api/config`                  |
+| `CAMPAIGN_PERCENT`          | `0`                        |                         | Campaign percentage off (1-100, required when `CAMPAIGN_CODE` is set)      |
+| `CAMPAIGN_START`            | _(empty)_                  |                         | Campaign start (RFC 3339, e.g. `2026-07-01T00:00:00Z`; empty = unbounded)  |
+| `CAMPAIGN_END`              | _(empty)_                  |                         | Campaign end (RFC 3339; empty = unbounded)                                 |
 
 ### Secrets from files (Docker swarm secrets)
 
@@ -116,6 +120,31 @@ matches `CAMPAIGN_CODE` exactly (the lookup is case-sensitive), whose amount equ
 Otherwise the ribbon promises a discount checkout does not give. `CAMPAIGN_END` is the
 instant the offer stops, so use midnight UTC: the site shows the day before it as the last day.
 
+### Public values in `/env.js`
+
+`/env.js` sets `window.__ROTKI_ENV__` from `GOOGLE_CLIENT_ID`, `MONERIUM_AUTH_BASE_URL`,
+`MONERIUM_CLIENT_ID`, `RECAPTCHA_SITE_KEY` and `WALLET_CONNECT_PROJECT_ID`, so changing one
+needs a restart, not a new image. Every page loads it as a deferred script placed before the
+app module, so it runs first (`app.head` in `packages/website/nuxt.config.ts`), and
+`useRuntimeEnv()` reads it. A value that is unset here is sent empty, and the page then uses the
+`NUXT_PUBLIC_*` value it was built with.
+
+The Monerium URL is the exception: `MONERIUM_AUTH_BASE_URL` has a default, so it is never empty
+and `NUXT_PUBLIC_MONERIUM_AUTH_BASE_URL` only matters when Nuxt serves a page alone. That keeps
+the login page and the token exchange on the same Monerium environment. Set it to
+`https://api.monerium.app` in production. The client ID still falls back to the build value, and
+the token exchange sends whichever client ID the page used, so set `MONERIUM_CLIENT_ID` for the
+same environment as the URL.
+
+Keep the `NUXT_PUBLIC_*` build arguments until every environment runs a release that serves
+`/env.js`. During a start-first update the old task can still answer the request with a 404,
+and the page then needs the build values.
+
+The body is built once at startup and sent with `Cache-Control: no-cache` and an ETag:
+browsers revalidate it on each page load and get a 304 until the values change. It is served
+in dev mode too, ahead of the Nuxt proxy. When Nuxt serves a page alone (port 3001),
+`packages/website/public/env.js` stands in and sets nothing.
+
 ## Architecture
 
 ```
@@ -153,6 +182,7 @@ internal/
 | `GET`  | `/health`                   | Health check (JSON)                                                |
 | `GET`  | `/robots.txt`               | Generated from `BASE_URL` (not in dev mode, Nuxt serves it)        |
 | `GET`  | `/api/config`               | Runtime app config (feature flags)                                 |
+| `GET`  | `/env.js`                   | Public client IDs and site keys for the pages (see below)          |
 | `POST` | `/api/oauth/google/token`   | Google OAuth token exchange                                        |
 | `POST` | `/api/oauth/monerium/token` | Monerium OAuth token exchange (PKCE)                               |
 | `POST` | `/api/csp/violation`        | CSP violation report collector                                     |

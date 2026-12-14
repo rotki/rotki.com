@@ -26,6 +26,13 @@ type Config struct {
 	MoneriumClientSecret string
 	MoneriumAuthBaseURL  string
 
+	// Public values the pages read from /env.js. Each one is an empty string
+	// when unset, and the page then uses the value it was built with.
+	GoogleClientID         string
+	MoneriumClientID       string
+	RecaptchaSiteKey       string
+	WalletConnectProjectID string
+
 	// Redis
 	RedisHost     string
 	RedisUsername string
@@ -109,6 +116,11 @@ func Load() (*Config, error) {
 		BaseURL:   envStr("BASE_URL", fmt.Sprintf("http://localhost:%d", port)),
 
 		MoneriumAuthBaseURL: envStr("MONERIUM_AUTH_BASE_URL", "https://api.monerium.dev"),
+
+		GoogleClientID:         envStr("GOOGLE_CLIENT_ID", ""),
+		MoneriumClientID:       envStr("MONERIUM_CLIENT_ID", ""),
+		RecaptchaSiteKey:       envStr("RECAPTCHA_SITE_KEY", ""),
+		WalletConnectProjectID: envStr("WALLET_CONNECT_PROJECT_ID", ""),
 
 		RedisHost:     envStr("REDIS_HOST", ""),
 		RedisUsername: envStr("REDIS_USERNAME", ""),

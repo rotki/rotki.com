@@ -92,6 +92,10 @@ func TestLoad_EnvOverrides(t *testing.T) {
 	t.Setenv("PROXY_DOMAIN", "rotki.com")
 	t.Setenv("PROXY_INSECURE", "true")
 	t.Setenv("SPONSORSHIP_ENABLED", "true")
+	t.Setenv("GOOGLE_CLIENT_ID", "google-id")
+	t.Setenv("MONERIUM_CLIENT_ID", "monerium-id")
+	t.Setenv("RECAPTCHA_SITE_KEY", "site-key")
+	t.Setenv("WALLET_CONNECT_PROJECT_ID", "wc-project")
 
 	cfg, err := Load()
 	if err != nil {
@@ -127,6 +131,11 @@ func TestLoad_EnvOverrides(t *testing.T) {
 	}
 	if !cfg.SponsorshipEnabled {
 		t.Error("expected SponsorshipEnabled true")
+	}
+	if cfg.GoogleClientID != "google-id" || cfg.MoneriumClientID != "monerium-id" ||
+		cfg.RecaptchaSiteKey != "site-key" || cfg.WalletConnectProjectID != "wc-project" {
+		t.Errorf("public values not read: google=%q monerium=%q recaptcha=%q walletconnect=%q",
+			cfg.GoogleClientID, cfg.MoneriumClientID, cfg.RecaptchaSiteKey, cfg.WalletConnectProjectID)
 	}
 }
 
