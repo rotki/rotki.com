@@ -44,22 +44,11 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - name: Get pnpm store directory
-        id: pnpm-cache
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path)" >> "$GITHUB_OUTPUT"
-
-      - name: Setup pnpm cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
+      # Only the root package, which holds commitlint, without install scripts (husky). No pnpm store
+      # cache: restoring the full store takes longer than downloading these, and a save from here
+      # would leave the other jobs a store missing most of the workspace under the same key.
       - name: Install dependencies 👨🏻‍💻
-        run: pnpm install
+        run: pnpm install --frozen-lockfile --filter rotki.com --ignore-scripts
 
       - name: Validate current commit (last commit) with commitlint
         if: github.event_name == 'push'
