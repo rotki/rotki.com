@@ -91,3 +91,22 @@ export function logParseFailure<T>(
   });
   return fallback;
 }
+
+/**
+ * The backend refuses a missing, expired or reused ALTCHA payload with a 400 that carries an
+ * `altcha` message, before it checks the reCAPTCHA or any field.
+ */
+export function isAltchaRefusal(error: unknown): boolean {
+  if (!(error instanceof FetchError) || error.status !== 400)
+    return false;
+  const messages: unknown = error.data?.message?.altcha;
+  return Array.isArray(messages) && messages.length > 0;
+}
+
+/**
+ * Rate limits (429) and paused signups (503) answer before the backend checks the ALTCHA or the
+ * reCAPTCHA, so both are still unused and stay solved for the next try.
+ */
+export function isRefusedBeforeCaptchas(error: unknown): boolean {
+  return error instanceof FetchError && (error.status === 429 || error.status === 503);
+}

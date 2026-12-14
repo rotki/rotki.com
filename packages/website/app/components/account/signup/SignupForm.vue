@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { ApiResponse } from '@rotki/card-payment-common/schemas/api';
 import type { ValidationErrors } from '~/types/common';
-import type { SignupAccountPayload, SignupInvoicePayload, SignupPayload } from '~/types/signup';
+import type { SignupAccountPayload, SignupCaptchas, SignupInvoicePayload, SignupPayload } from '~/types/signup';
 import { SigilEvents, SignupFailedReasons } from '@rotki/sigil';
 import { RuiAlert } from '@rotki/ui-library/components';
 import { get, set } from '@vueuse/shared';
@@ -16,6 +16,8 @@ import SignupSteps from '~/components/account/signup/SignupSteps.vue';
 import { useSigilEvents } from '~/composables/chronicling/use-sigil-events';
 import { useFetchWithCsrf } from '~/composables/use-fetch-with-csrf';
 import { useRedirectUrl } from '~/composables/use-redirect-url';
+import { isAltchaRefusal, isRefusedBeforeCaptchas } from '~/utils/api-error-handling';
+import { SUPPORT_EMAIL } from '~/utils/constants';
 import { nonEmpty } from '~/utils/non-empty';
 import { getSingleRouteParam } from '~/utils/query';
 import { getSafeRedirectUrl } from '~/utils/redirect';
@@ -50,12 +52,13 @@ const step = ref<number>(1);
 /** Why the backend did not create the account, when it is not about a field. */
 const failure = ref<string>();
 const failureAlert = useTemplateRef<HTMLElement>('failureAlert');
+const invoiceDetails = useTemplateRef<InstanceType<typeof SignupInvoiceDetails>>('invoiceDetails');
 
 const { fetchWithCsrf } = useFetchWithCsrf();
 const { saveRedirectUrl } = useRedirectUrl();
 const { chronicle } = useSigilEvents();
 
-async function signup(recaptchaToken: string): Promise<void> {
+async function signup({ recaptchaToken, altcha }: SignupCaptchas): Promise<void> {
   set(loading, true);
   set(failure, undefined);
 
@@ -73,6 +76,7 @@ async function signup(recaptchaToken: string): Promise<void> {
       retry: false,
       body: {
         captcha: recaptchaToken,
+        altcha,
         ...payload,
       },
     });
@@ -97,22 +101,34 @@ async function signup(recaptchaToken: string): Promise<void> {
       set(failure, t('auth.signup.error.failed'));
     }
   }
-  catch (error: any) {
-    if (
-      error instanceof FetchError
-      && error.status === 400
-      && error.data
-      && typeof error.data.message === 'object'
-    ) {
-      chronicle(SigilEvents.SIGNUP_FAILED, { reason: SignupFailedReasons.VALIDATION });
-      setErrors(error.data.message);
-    }
-    else {
-      chronicle(SigilEvents.SIGNUP_FAILED, { reason: SignupFailedReasons.SERVER_ERROR });
-      set(failure, signupFailureMessage(error));
-    }
+  catch (error: unknown) {
+    showSignupError(error);
   }
   set(loading, false);
+}
+
+function showSignupError(error: unknown): void {
+  if (isAltchaRefusal(error)) {
+    chronicle(SigilEvents.SIGNUP_FAILED, { reason: SignupFailedReasons.SECURITY_CHECK });
+    // The backend's message speaks of "the captcha", but the only captcha in sight is the reCAPTCHA
+    set(failure, t('auth.common.security_check_failed', { email: SUPPORT_EMAIL }));
+    get(invoiceDetails)?.resetAltcha();
+  }
+  else if (
+    error instanceof FetchError
+    && error.status === 400
+    && error.data
+    && typeof error.data.message === 'object'
+  ) {
+    chronicle(SigilEvents.SIGNUP_FAILED, { reason: SignupFailedReasons.VALIDATION });
+    setErrors(error.data.message);
+  }
+  else {
+    chronicle(SigilEvents.SIGNUP_FAILED, { reason: SignupFailedReasons.SERVER_ERROR });
+    set(failure, signupFailureMessage(error));
+    if (!isRefusedBeforeCaptchas(error))
+      get(invoiceDetails)?.resetCaptchas();
+  }
 }
 
 /**
@@ -194,6 +210,7 @@ onMounted(() => {
           />
           <SignupInvoiceDetails
             v-else
+            ref="invoiceDetails"
             v-model="invoiceForm"
             :email="accountForm.email"
             :loading="loading"

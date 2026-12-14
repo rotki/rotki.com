@@ -417,6 +417,8 @@
         "server": "It also can't be a common password or too close to your username or e-mail."
       },
       "required": "Required.",
+      "security_check_failed": "The security check in your browser did not finish. Please try again, and if it keeps failing, contact {email}.",
+      "security_check_running": "Running a quick security check in your browser…",
       "username": "Username"
     },
     "login": {

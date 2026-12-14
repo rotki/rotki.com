@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { SUPPORT_EMAIL } from '~/utils/constants';
+
 const { message } = defineProps<{
   /** The backend's own words for why the sign in was refused. */
   message: string;
 }>();
-
-const SUPPORT_EMAIL = 'support@rotki.com';
 </script>
 
 <template>

@@ -60,6 +60,8 @@ export type DiscountRejectedReason = EnumValueOf<typeof DiscountRejectedReasons>
 
 export const SignupFailedReasons = {
   VALIDATION: 'validation',
+  /** The backend refused the ALTCHA proof of work (missing, expired or reused). */
+  SECURITY_CHECK: 'security_check',
   SERVER_ERROR: 'server_error',
 } as const;
 

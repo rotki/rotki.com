@@ -1,14 +1,16 @@
 <script lang="ts" setup>
 import type { ValidationErrors } from '~/types/common';
-import type { SignupInvoicePayload } from '~/types/signup';
+import type { SignupCaptchas, SignupInvoicePayload } from '~/types/signup';
 import { RuiButton, RuiCheckbox, RuiTextField } from '@rotki/ui-library/components';
 import { get, set } from '@vueuse/shared';
-import { ref, watch } from 'vue';
+import { ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { z } from 'zod';
 import { NuxtLink } from '#components';
 import CountrySelect from '~/components/account/CountrySelect.vue';
+import AltchaWidget from '~/components/common/AltchaWidget.client.vue';
 import Recaptcha from '~/components/common/Recaptcha.client.vue';
+import { useAltchaSolve } from '~/composables/use-altcha-solve';
 import { useFormRules } from '~/composables/use-form-rules';
 import { useRecaptcha } from '~/composables/use-recaptcha';
 import { useZodForm } from '~/composables/use-zod-form';
@@ -36,12 +38,20 @@ const { email, externalResults, loading } = defineProps<{
 
 const emit = defineEmits<{
   back: [];
-  finish: [recaptchaToken: string];
+  finish: [captchas: SignupCaptchas];
 }>();
+
+/**
+ * Signup challenges cost about five times a login's, so on a slow phone the solve that starts on
+ * this step's first field can still be running at submit.
+ */
+const ALTCHA_TIMEOUT_MS = 90_000;
 
 const { t } = useI18n({ useScope: 'global' });
 
 const terms = ref<boolean>(false);
+const altcha = useTemplateRef<InstanceType<typeof AltchaWidget>>('altcha');
+const { securityCheckNote, solving, take } = useAltchaSolve(altcha);
 /** Company name and VAT ID only show for company purchases. */
 const isCompany = ref<boolean>(!!get(modelValue).companyName || !!get(modelValue).vatId);
 
@@ -114,21 +124,40 @@ function setCaptchaId(id: number): void {
   set(modelCaptchaId, id);
 }
 
-function finish(): void {
+async function finish(): Promise<void> {
+  if (get(solving) || get(loading) || !form.validate())
+    return;
+  const solution = await take();
+  // The reCAPTCHA token lives two minutes, and the solve can take up to ALTCHA_TIMEOUT_MS
   if (form.validate())
-    emit('finish', get(recaptchaToken));
+    emit('finish', { recaptchaToken: get(recaptchaToken), altcha: solution });
 }
 
-// A rejected signup has used up the captcha token, so it has to be solved again.
+/**
+ * A refused ALTCHA is checked before the reCAPTCHA, so the reCAPTCHA token is still good: only the
+ * ALTCHA solves again, and the reCAPTCHA doesn't ask to be ticked again for a check it never had.
+ */
+function resetAltcha(): void {
+  get(altcha)?.reset();
+}
+
+/** A signup refused later has used up both captchas, so they have to be solved again. */
+function resetCaptchas(): void {
+  resetCaptcha();
+  resetAltcha();
+}
+
 watch(() => externalResults, (fieldErrors) => {
   form.setExternalErrors(fieldErrors);
   if (fieldErrors.companyName || fieldErrors.vatId)
     set(isCompany, true);
   if (Object.values(fieldErrors).some(Boolean)) {
-    resetCaptcha();
+    resetCaptchas();
     form.validate();
   }
 }, { immediate: true });
+
+defineExpose({ resetAltcha, resetCaptchas });
 </script>
 
 <template>
@@ -246,6 +275,12 @@ watch(() => externalResults, (fieldErrors) => {
       </fieldset>
 
       <div class="pt-6 border-t border-default space-y-4">
+        <AltchaWidget
+          ref="altcha"
+          challenge="/webapi/altcha/challenge/signup/"
+          invisible
+          :timeout-ms="ALTCHA_TIMEOUT_MS"
+        />
         <Recaptcha
           id="signup-captcha"
           :invalid="hasError('captcha')"
@@ -302,6 +337,21 @@ watch(() => externalResults, (fieldErrors) => {
       </div>
     </div>
 
+    <!-- Always rendered, so screen readers announce the note; empty, it takes no space. -->
+    <p
+      class="text-sm text-rui-text-secondary"
+      role="status"
+      aria-live="polite"
+      data-testid="security-check-note"
+    >
+      <span
+        v-if="securityCheckNote"
+        class="block mt-6"
+      >
+        {{ t('auth.common.security_check_running') }}
+      </span>
+    </p>
+
     <!-- On phones the actions stay at the bottom of the screen while the form scrolls. -->
     <div class="sticky bottom-0 z-[5] -mx-4 mt-8 flex gap-3 border-t border-default bg-white px-4 pt-3 pb-4 md:static md:mx-0 md:border-0 md:p-0">
       <RuiButton
@@ -309,6 +359,7 @@ watch(() => externalResults, (fieldErrors) => {
         type="button"
         variant="outlined"
         size="lg"
+        :disabled="loading || solving"
         @click="emit('back')"
       >
         {{ t('actions.back') }}
@@ -316,11 +367,11 @@ watch(() => externalResults, (fieldErrors) => {
       <RuiButton
         data-testid="submit-button"
         type="submit"
-        :disabled="loading"
+        :disabled="loading || solving"
         color="primary"
         class="flex-1"
         size="lg"
-        :loading="loading"
+        :loading="loading || solving"
       >
         {{ t('auth.signup.create_account') }}
       </RuiButton>
