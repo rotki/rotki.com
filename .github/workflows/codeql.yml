@@ -21,12 +21,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # TypeScript is read from source; only Go needs a build.
-        include:
-          - language: TypeScript
-            build-mode: none
-          - language: go
-            build-mode: autobuild
+        # The matrix values name the code scanning configuration, so `language` stays the only key:
+        # another one would start new configurations and leave main's alerts on stale ones.
+        language: [TypeScript, go]
 
     steps:
       - name: Checkout repository
@@ -44,10 +41,11 @@ jobs:
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.build-mode }}
+          # TypeScript is read from source; only Go needs a build.
+          build-mode: ${{ matrix.language == 'go' && 'autobuild' || 'none' }}
 
       - name: Autobuild
-        if: matrix.build-mode == 'autobuild'
+        if: matrix.language == 'go'
         uses: github/codeql-action/autobuild@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
 
       - name: Perform CodeQL Analysis
