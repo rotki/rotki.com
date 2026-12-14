@@ -12,4 +12,4 @@ yarn-error.log
 .env
 .env.example
 .editorconfig
-backend/image-cache/
+**/image-cache/

@@ -104,7 +104,8 @@ playwright-repor
 
 .data/content
 
-backend/image-cache/
+# The Go server's IMAGE_CACHE_DIR defaults to ./image-cache in whatever folder it starts from
+image-cache/
 backend/coverage.out
 backend/server
 
