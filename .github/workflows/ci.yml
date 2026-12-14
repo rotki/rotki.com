@@ -384,18 +384,50 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
 
+  # A required check, so the job always runs. The image is not pushed, and its two builds repeat the
+  # `ci` and `backend` jobs, so on a pull request it only builds when something that behaves
+  # differently inside the image changed: the Dockerfile and its ignore list, the toolchain and
+  # dependency files, the build configs and Nuxt modules (which run at build time without .git or
+  # .env files), and the Go entry point and the version package the Dockerfile sets with -ldflags.
+  # Other changes are covered by `ci` and `backend`. Pushes always build.
   build-docker:
     if: github.repository == 'rotki/rotki.com'
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Check whether the image build changed
+        id: changes
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" != 'pull_request' ]]; then
+            echo "BUILD=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}" -- \
+            Dockerfile .dockerignore .nvmrc package.json pnpm-lock.yaml pnpm-workspace.yaml \
+            patches 'packages/*/package.json' ':(glob)packages/*/*.config.*' \
+            ':(exclude,glob)packages/*/vitest.config.*' ':(exclude,glob)packages/*/playwright.config.*' \
+            packages/website/modules \
+            backend/go.mod backend/go.sum backend/Makefile backend/cmd backend/internal/version \
+            .github/workflows/ci.yml)
+          if [[ -n "${changed}" ]]; then
+            echo "Building the image, these files changed:"
+            echo "${changed}"
+            echo "BUILD=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping the image build: nothing it depends on changed."
+            echo "BUILD=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Extract version from tag
+        if: steps.changes.outputs.BUILD == 'true'
         id: version
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
@@ -404,8 +436,10 @@ jobs:
             echo "VERSION=dev" >> "$GITHUB_OUTPUT"
           fi
       - name: Set up Docker Buildx
+        if: steps.changes.outputs.BUILD == 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build docker image
+        if: steps.changes.outputs.BUILD == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           push: false
