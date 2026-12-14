@@ -174,7 +174,8 @@ async function performLogin(): Promise<void> {
         :class="hadError ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
         data-testid="login-error"
       >
-        <div class="min-h-0 overflow-hidden">
+        <!-- The alert's border sits 1px outside its box; -m-px p-px keeps it inside the clip -->
+        <div class="-m-px min-h-0 overflow-hidden p-px">
           <RuiAlert
             v-if="hadError"
             class="mb-6"
