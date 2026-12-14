@@ -6,3 +6,5 @@ export const CONTENT_PREFIX
   = process.env.NODE_ENV === 'development'
     ? LOCAL_CONTENT_PREFIX
     : GITHUB_CONTENT_PREFIX;
+
+export const SUPPORT_EMAIL = 'support@rotki.com';

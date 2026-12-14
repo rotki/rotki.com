@@ -1,5 +1,6 @@
-import type { SignupInvoicePayload } from '~/types/signup';
+import type { SignupCaptchas, SignupInvoicePayload } from '~/types/signup';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
+import { flushPromises } from '@vue/test-utils';
 import { get, set } from '@vueuse/shared';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,16 +15,27 @@ vi.mock('~/composables/chronicling/use-sigil-events', () => ({
   }),
 }));
 
+/** The latest form's reCAPTCHA state, so a test can let the token expire. */
+const recaptcha = vi.hoisted(() => ({ expire: (): void => {} }));
+
 vi.mock('~/composables/use-recaptcha', () => ({
-  useRecaptcha: () => ({
-    modelCaptchaId: ref<number>(),
-    onError: vi.fn(),
-    onExpired: vi.fn(),
-    onSuccess: vi.fn(),
-    recaptchaPassed: ref<boolean>(true),
-    recaptchaToken: ref<string>('test-token'),
-    resetCaptcha: vi.fn(),
-  }),
+  useRecaptcha: () => {
+    const recaptchaPassed = ref<boolean>(true);
+    const recaptchaToken = ref<string>('test-token');
+    recaptcha.expire = () => {
+      recaptchaPassed.value = false;
+      recaptchaToken.value = '';
+    };
+    return {
+      modelCaptchaId: ref<number>(),
+      onError: vi.fn(),
+      onExpired: vi.fn(),
+      onSuccess: vi.fn(),
+      recaptchaPassed,
+      recaptchaToken,
+      resetCaptcha: vi.fn(),
+    };
+  },
 }));
 
 vi.mock('~/composables/use-redirect-url', () => ({
@@ -55,6 +67,18 @@ const FILLED_INVOICE: SignupInvoicePayload = {
   postcode: '11703',
 };
 
+const resetAltcha = vi.fn();
+const resetCaptchas = vi.fn();
+const takeAltcha = vi.fn(async (): Promise<string | undefined> => 'altcha-payload');
+
+/** The ALTCHA widget solves in web workers, which tests don't have. */
+const AltchaStub = defineComponent({
+  setup(_, { expose }) {
+    expose({ reset: vi.fn(), take: takeAltcha });
+    return () => h('div');
+  },
+});
+
 /** Mounts the invoice step on its own, with the widgets that need a browser stubbed. */
 async function mountInvoiceDetails() {
   return mountSuspended(SignupInvoiceDetails, {
@@ -66,6 +90,7 @@ async function mountInvoiceDetails() {
     },
     global: {
       stubs: {
+        AltchaWidget: AltchaStub,
         CountrySelect: true,
         Recaptcha: true,
       },
@@ -87,10 +112,11 @@ const NextStub = defineComponent({
 
 const InvoiceStub = defineComponent({
   emits: {
-    'finish': (_recaptchaToken: string): boolean => true,
+    'finish': (_captchas: SignupCaptchas): boolean => true,
     'update:modelValue': (_value: SignupInvoicePayload): boolean => true,
   },
-  setup(_, { emit }) {
+  setup(_, { emit, expose }) {
+    expose({ resetAltcha, resetCaptchas });
     const newsletterConsent = ref<boolean>(false);
 
     function updateNewsletterConsent(event: Event): void {
@@ -110,7 +136,7 @@ const InvoiceStub = defineComponent({
       }),
       h('button', {
         'data-testid': 'finish',
-        'onClick': () => emit('finish', 'test-token'),
+        'onClick': () => emit('finish', { altcha: 'altcha-payload', recaptchaToken: 'test-token' }),
       }),
     ]);
   },
@@ -161,18 +187,45 @@ describe('signup form', () => {
 
     await vi.waitFor(() => {
       expect(requestBody).toMatchObject({
+        altcha: 'altcha-payload',
+        captcha: 'test-token',
         newsletter_consent: expected,
       });
     });
+  });
+
+  it('names the hidden security check when the backend refuses the ALTCHA, and solves only the ALTCHA again', async () => {
+    const { BACKEND_URL } = import.meta.env;
+    server.use(
+      http.post(`${BACKEND_URL}/webapi/signup/`, () => HttpResponse.json(
+        { message: { altcha: ['The captcha is not valid or has expired. Please try again.'] } },
+        { status: 400 },
+      )),
+    );
+    resetAltcha.mockClear();
+    resetCaptchas.mockClear();
+
+    const wrapper = await mountSignupForm();
+    await wrapper.get('[data-testid="finish"]').trigger('click');
+
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="signup-failure"]').text()).toContain('The security check in your browser did not finish. Please try again, and if it keeps failing, contact support@rotki.com.');
+    });
+    expect(wrapper.find('[data-testid="signup-failure"]').text()).not.toContain('captcha');
+    // The reCAPTCHA is checked after the ALTCHA, so its token is still good
+    expect(resetAltcha).toHaveBeenCalledOnce();
+    expect(resetCaptchas).not.toHaveBeenCalled();
   });
 });
 
 describe('signup form when the backend cannot take the signup', () => {
   it.each([
-    { status: 503, body: { message: 'New signups are temporarily paused. Please try again later.' } },
-    { status: 429, body: { allowed_in: 600, message: 'Verification emails are at capacity. Please try again later.' } },
-    { status: 400, body: { message: 'Failed to create account. Contact support at info@rotki.com to get more information' } },
-  ])('shows the backend message of a $status, asking once', async ({ status, body }) => {
+    // Paused signups and rate limits answer before either captcha is checked, so both stay solved
+    { status: 503, body: { message: 'New signups are temporarily paused. Please try again later.' }, resets: 0 },
+    { status: 429, body: { allowed_in: 600, message: 'Verification emails are at capacity. Please try again later.' }, resets: 0 },
+    { status: 400, body: { message: 'Failed to create account. Contact support at info@rotki.com to get more information' }, resets: 1 },
+  ])('shows the backend message of a $status, asking once', async ({ status, body, resets }) => {
+    resetCaptchas.mockClear();
     let requests = 0;
     const { BACKEND_URL } = import.meta.env;
     server.use(
@@ -189,6 +242,7 @@ describe('signup form when the backend cannot take the signup', () => {
       expect(wrapper.find('[data-testid="signup-failure"]').text()).toContain(body.message);
     });
     expect(requests).toBe(1);
+    expect(resetCaptchas).toHaveBeenCalledTimes(resets);
   });
 
   it('uses its own copy when the backend answers without creating the account or naming a field', async () => {
@@ -232,8 +286,52 @@ describe('signup invoice details', () => {
     await wrapper.get('form').trigger('submit');
 
     await vi.waitFor(() => {
-      expect(wrapper.emitted('finish')).toHaveLength(1);
+      expect(wrapper.emitted('finish')).toEqual([[{ altcha: 'altcha-payload', recaptchaToken: 'test-token' }]]);
     });
+  });
+
+  it('explains a submit that waits for the security check', async () => {
+    let solve: ((payload: string) => void) | undefined;
+    takeAltcha.mockImplementationOnce(async () => new Promise<string>((resolve) => {
+      solve = resolve;
+    }));
+    const wrapper = await mountInvoiceDetails();
+    const note = (): string => wrapper.get('[data-testid="security-check-note"]').text();
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await wrapper.get<HTMLInputElement>('#tos').setValue(true);
+      await wrapper.get('form').trigger('submit');
+      expect(note()).toBe('');
+
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(note()).toContain('Running a quick security check in your browser');
+
+      solve?.('altcha-payload');
+      await vi.waitFor(() => {
+        expect(wrapper.emitted('finish')).toEqual([[{ altcha: 'altcha-payload', recaptchaToken: 'test-token' }]]);
+      });
+      expect(note()).toBe('');
+    }
+    finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not send a reCAPTCHA token that expired while the security check ran', async () => {
+    let solve: ((payload: string) => void) | undefined;
+    takeAltcha.mockImplementationOnce(async () => new Promise<string>((resolve) => {
+      solve = resolve;
+    }));
+    const wrapper = await mountInvoiceDetails();
+
+    await wrapper.get<HTMLInputElement>('#tos').setValue(true);
+    await wrapper.get('form').trigger('submit');
+    recaptcha.expire();
+    solve?.('altcha-payload');
+    await flushPromises();
+
+    expect(wrapper.emitted('finish')).toBeUndefined();
   });
 
   it('does not submit until the terms are accepted', async () => {

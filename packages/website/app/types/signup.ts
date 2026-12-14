@@ -20,3 +20,10 @@ export interface SignupInvoicePayload {
 }
 
 export interface SignupPayload extends SignupAccountPayload, SignupInvoicePayload {}
+
+/** What the invoice step hands to the signup request once its form is valid. */
+export interface SignupCaptchas {
+  readonly recaptchaToken: string;
+  /** The solved ALTCHA payload, undefined when the widget failed so the backend decides. */
+  readonly altcha: string | undefined;
+}
