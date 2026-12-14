@@ -46,3 +46,28 @@ describe('plan limits list', () => {
     expect(wrapper.find('dl').exists()).toBe(false);
   });
 });
+
+describe('plan limits list while loading', () => {
+  it('keeps the text for its size but hides the list and its toggle from users', async () => {
+    const wrapper = await mountSuspended(PlanLimitsList, { props: { limits, loading: true } });
+
+    expect(wrapper.find('div').attributes('aria-hidden')).toBe('true');
+    expect(values(wrapper)).toEqual(['100,000', 'Store up to 600MB', 'Included', 'Not included']);
+    expect(wrapper.find('dd .text-transparent').exists()).toBe(true);
+    expect(wrapper.get('button').attributes('disabled')).toBeDefined();
+  });
+
+  it('draws a round skeleton in place of the yes or no icon', async () => {
+    const wrapper = await mountSuspended(PlanLimitsList, { props: { limits: [{ label: 'Graphs', value: true }], loading: true } });
+
+    expect(wrapper.find('dd svg').exists()).toBe(false);
+    expect(wrapper.find('dd .rounded-full').exists()).toBe(true);
+  });
+
+  it('shows the text normally once loaded', async () => {
+    const wrapper = await mountLimits(limits);
+
+    expect(wrapper.find('div').attributes('aria-hidden')).toBeUndefined();
+    expect(wrapper.find('.text-transparent').exists()).toBe(false);
+  });
+});
