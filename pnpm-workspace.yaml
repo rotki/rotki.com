@@ -53,20 +53,20 @@ allowBuilds:
 
 catalog:
   '@coinbase/wallet-sdk': 4.4.0
-  '@commitlint/cli': 21.2.4
-  '@commitlint/config-conventional': 21.2.4
-  '@fontsource-variable/geist-mono': 5.3.0
-  '@fontsource-variable/inter': 5.3.0
+  '@commitlint/cli': 21.3.0
+  '@commitlint/config-conventional': 21.3.0
+  '@fontsource-variable/geist-mono': 5.3.1
+  '@fontsource-variable/inter': 5.3.1
   '@nuxt/content': 3.17.0
   '@nuxt/devtools': 3.4.4
   '@nuxt/eslint-plugin': 1.17.0
-  '@nuxt/kit': 4.7.0
+  '@nuxt/kit': 4.7.1
   '@nuxt/test-utils': 4.4.0
-  '@nuxtjs/i18n': 10.6.0
+  '@nuxtjs/i18n': 10.8.0
   '@nuxtjs/robots': 7.1.0
-  '@nuxtjs/sitemap': 9.2.0
+  '@nuxtjs/sitemap': 9.3.0
   '@pinia/nuxt': 1.0.3
-  '@playwright/test': 1.65.1
+  '@playwright/test': 1.65.2
   '@resvg/resvg-js': 2.6.2
   '@rotki/eslint-config': 8.5.0
   '@rotki/eslint-plugin': 1.10.1
@@ -74,12 +74,12 @@ catalog:
   '@tailwindcss/vite': 4.3.5
   '@tsconfig/node24': 24.0.6
   '@types/braintree-web': 3.143.2
-  '@types/node': 24.19.2
+  '@types/node': 24.19.4
   '@types/paypal-checkout-components': 4.0.8
   '@types/qrcode': 1.5.6
-  '@unhead/vue': 2.1.17
-  '@vitejs/plugin-vue': 6.0.11
-  '@vitest/coverage-v8': 5.1.1
+  '@unhead/vue': 2.1.19
+  '@vitejs/plugin-vue': 6.1.1
+  '@vitest/coverage-v8': 5.1.2
   '@vitest/istanbul-lib-coverage': 2.1.1
   '@vue/test-utils': 2.6.0
   '@vue/tsconfig': 0.9.1
@@ -90,7 +90,7 @@ catalog:
   '@wagmi/connectors': 8.2.4
   '@wagmi/core': 3.6.9
   '@walletconnect/universal-provider': 2.26.0
-  altcha: 3.7.0
+  altcha: 3.8.0
   ast-v8-to-istanbul: 1.0.8
   better-sqlite3: 13.2.0
   braintree-web: 3.148.0
@@ -98,18 +98,18 @@ catalog:
   cac: 7.1.1
   consola: 3.4.2
   defu: 6.1.7
-  eslint: 10.15.0
+  eslint: 10.16.0
   eslint-plugin-slop: 0.1.3
-  eslint-plugin-sonarjs: 4.2.2
+  eslint-plugin-sonarjs: 4.2.3
   eslint-plugin-tsdoc: 0.5.4
   h3: 1.15.11
   happy-dom: 21.0.4
   husky: 9.1.7
-  lint-staged: 17.6.2
-  msw: 3.0.7
+  lint-staged: 17.7.0
+  msw: 3.0.9
   nitropack: 2.14.0
   npm-run-all2: 9.1.0
-  nuxt: 4.7.0
+  nuxt: 4.7.1
   nuxt-llms: 0.3.2
   ofetch: 1.5.1
   pinia: 4.1.0
@@ -124,17 +124,17 @@ catalog:
   stylelint-config-recommended-vue: 2.0.0
   stylelint-config-standard: 40.0.0
   stylelint-order: 8.1.3
-  swiper: 14.4.0
+  swiper: 14.5.0
   tailwindcss: 4.3.5
-  tsdown: 0.23.7
+  tsdown: 0.23.8
   typescript: 6.0.3
   viem: 2.58.6
-  vite: 8.3.8
+  vite: 8.4.1
   vite-plugin-vue-devtools: 8.2.1
   vite-ssg: 28.3.0
-  vitest: 5.1.1
-  vue: 3.5.46
-  vue-router: 5.5.1
-  vue-tsc: 3.3.14
+  vitest: 5.1.2
+  vue: 3.5.47
+  vue-router: 5.6.1
+  vue-tsc: 3.4.1
   yaml: 2.9.1
   zod: 4.6.7
