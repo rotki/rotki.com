@@ -180,6 +180,16 @@ export default defineNuxtConfig({
       ],
       script: [
         {
+          /*
+           * Public values the Go server sets at runtime (useRuntimeEnv). Deferred, so it does not
+           * block rendering: deferred scripts and the app module run in document order, and this
+           * tag comes first. In dev the Go server serves it too; public/env.js is the empty
+           * stand-in when Nuxt serves the page alone.
+           */
+          src: '/env.js',
+          defer: true,
+        },
+        {
           // Adds the tracker itself, with a hook that cleans the URLs it reports.
           'src': '/sigil-loader.js',
           'defer': true,
@@ -218,6 +228,8 @@ export default defineNuxtConfig({
         supportEmailMailto: 'mailto:support@rotki.com',
         twitter: 'https://twitter.com/rotkiapp',
       },
+      /* Build fallbacks for the OAuth, captcha and WalletConnect values below: the Go server's
+         values in /env.js win when set (useRuntimeEnv). */
       googleClientId: '',
       isDev: process.env.NODE_ENV === 'development',
       loglevel: 3, // Setting info loglevel as the default.

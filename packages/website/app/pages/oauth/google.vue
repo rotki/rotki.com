@@ -3,10 +3,11 @@ import type { OAuthTokenResponse } from '~/types/oauth';
 import { get, set } from '@vueuse/shared';
 import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRuntimeConfig } from '#app';
+import { useRoute } from '#app';
 import OAuthPage, { type OAuthPageLabels, type OAuthPageTokens } from '~/components/oauth/OAuthPage.vue';
 import { useOAuth } from '~/composables/account/use-oauth';
 import { usePageSeoNoIndex } from '~/composables/use-page-seo';
+import { useRuntimeEnv } from '~/composables/use-runtime-env';
 import { useLogger } from '~/utils/use-logger';
 
 const { t } = useI18n({ useScope: 'global' });
@@ -28,11 +29,7 @@ const {
   isValidMode,
 } = useOAuth('google');
 
-const {
-  public: {
-    googleClientId,
-  },
-} = useRuntimeConfig();
+const { googleClientId } = useRuntimeEnv();
 
 const route = useRoute();
 const logger = useLogger();

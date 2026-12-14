@@ -93,6 +93,10 @@ export default defineConfig({
         PROXY_INSECURE: 'true',
         BASE_URL: `http://localhost:${port}`,
         LOG_LEVEL: 'warn',
+        // Served in /env.js; tests/e2e/specs/pages/runtime-env.spec.ts checks the pages use them
+        GOOGLE_CLIENT_ID: 'e2e-google-client',
+        MONERIUM_CLIENT_ID: 'e2e-monerium-client',
+        MONERIUM_AUTH_BASE_URL: 'https://monerium.e2e.invalid',
       },
       url: `http://localhost:${port}/health`,
       reuseExistingServer: !process.env.CI,

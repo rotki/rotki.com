@@ -6,7 +6,10 @@ services:
         GIT_SHA: ${GIT_SHA:-dev}
         VERSION: ${VERSION:-dev}
         BUILD_DATE: ${BUILD_DATE:-}
-        # Nuxt public config (baked into static output)
+        # Nuxt public config (baked into static output). For the OAuth, reCAPTCHA and
+        # WalletConnect values these are only fallbacks: GOOGLE_CLIENT_ID and the others in
+        # backend/.env win at runtime through /env.js. The Monerium URL always comes from
+        # MONERIUM_AUTH_BASE_URL in backend/.env (default api.monerium.dev), never from here.
         NUXT_PUBLIC_BASE_URL: ${NUXT_PUBLIC_BASE_URL:-}
         NUXT_PUBLIC_RECAPTCHA_SITE_KEY: ${NUXT_PUBLIC_RECAPTCHA_SITE_KEY:-}
         NUXT_PUBLIC_WALLET_CONNECT_PROJECT_ID: ${NUXT_PUBLIC_WALLET_CONNECT_PROJECT_ID:-}

@@ -2,11 +2,12 @@
 import { get, set } from '@vueuse/shared';
 import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRuntimeConfig } from '#app';
+import { useRoute } from '#app';
 import OAuthPage, { type OAuthPageLabels, type OAuthPageTokens } from '~/components/oauth/OAuthPage.vue';
 import { useOAuth } from '~/composables/account/use-oauth';
 import { usePkce } from '~/composables/account/use-pkce';
 import { usePageSeoNoIndex } from '~/composables/use-page-seo';
+import { useRuntimeEnv } from '~/composables/use-runtime-env';
 import {
   type OAuthStateWithStorage,
   OAuthStateWithStorageSchema,
@@ -36,11 +37,9 @@ const {
 } = useOAuth('monerium');
 
 const {
-  public: {
-    moneriumAuthorizationCodeFlowClientId,
-    moneriumAuthBaseUrl,
-  },
-} = useRuntimeConfig();
+  moneriumClientId: moneriumAuthorizationCodeFlowClientId,
+  moneriumAuthBaseUrl,
+} = useRuntimeEnv();
 
 const route = useRoute();
 const logger = useLogger();

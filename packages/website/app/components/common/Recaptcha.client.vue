@@ -2,7 +2,8 @@
 import { get, set } from '@vueuse/shared';
 import { nextTick, onMounted, ref, toRef, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useHead, useRuntimeConfig } from '#app';
+import { useHead } from '#app';
+import { useRuntimeEnv } from '~/composables/use-runtime-env';
 
 const { theme = 'light', size = 'normal', invalid = false, useRecaptchaNet = false } = defineProps<{
   theme?: 'light' | 'dark';
@@ -18,11 +19,7 @@ const emit = defineEmits<{
   'captcha-id': [value: number];
 }>();
 
-const {
-  public: {
-    recaptcha: { siteKey },
-  },
-} = useRuntimeConfig();
+const { recaptchaSiteKey: siteKey } = useRuntimeEnv();
 
 const rendered = ref<boolean>(false);
 const recaptchaEl = useTemplateRef<HTMLElement>('recaptchaEl');

@@ -7,6 +7,7 @@ import * as RA from 'plainfp/result-async';
 import { computed, type ComputedRef, type Ref, shallowReadonly, shallowRef } from 'vue';
 import { useRuntimeConfig } from '#app';
 import { useAppConfig } from '~/composables/use-app-config';
+import { useRuntimeEnv } from '~/composables/use-runtime-env';
 import { noWallet, type Web3Error } from '~/modules/web3/core/errors';
 import { useLogger } from '~/utils/use-logger';
 
@@ -74,7 +75,8 @@ export interface UseWalletReturn {
 }
 
 export function useWallet(): UseWalletReturn {
-  const { public: { baseUrl, walletConnect: { projectId } } } = useRuntimeConfig();
+  const { public: { baseUrl } } = useRuntimeConfig();
+  const { walletConnectProjectId: projectId } = useRuntimeEnv();
   const { isTesting } = useAppConfig();
   const logger = useLogger('use-wallet');
 

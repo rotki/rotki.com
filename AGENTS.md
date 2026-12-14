@@ -49,7 +49,7 @@ make test-go      # Run Go tests
 
 ### Checking the image
 
-Check the Docker image after a change to the `Dockerfile`, the base images or the dependencies (Go modules or JS packages), and before a release. The `Dockerfile` has three stages: the Nuxt build on `node:*-alpine`, the Go build on `golang:*-alpine`, and a `scratch` runtime as user `65532` that holds only the `/server` binary, the static site in `/dist` and the CA certificates. Production builds it in rotkehlchen-infra (`roles/builder_frontend`), which passes the full list of build arguments. The `NUXT_PUBLIC_*` values only end up in the static bundle, so dummy values are fine for a check:
+Check the Docker image after a change to the `Dockerfile`, the base images or the dependencies (Go modules or JS packages), and before a release. The `Dockerfile` has three stages: the Nuxt build on `node:*-alpine`, the Go build on `golang:*-alpine`, and a `scratch` runtime as user `65532` that holds only the `/server` binary, the static site in `/dist` and the CA certificates. Production builds it in rotkehlchen-infra (`roles/builder_frontend`), which passes the full list of build arguments. The `NUXT_PUBLIC_*` values only end up in the static bundle, and the OAuth, reCAPTCHA and WalletConnect ones are only fallbacks for the server's `/env.js` (backend/README.md, "Public values in `/env.js`"), so dummy values are fine for a check:
 
 ```bash
 docker buildx build --platform amd64 --pull --load \
@@ -532,7 +532,7 @@ PROXY_INSECURE=true     # for http proxy in development
 
 - `nuxt.config.ts` contains environment-specific settings
 - API proxy configuration for backend integration
-- reCAPTCHA and OAuth client configuration
+- OAuth client IDs, the Monerium URL, the reCAPTCHA site key and the WalletConnect project ID come from the Go server's `/env.js` at runtime. Read them with `useRuntimeEnv()`, never `useRuntimeConfig()`; the `NUXT_PUBLIC_*` build values are only the fallback. Add a new public value that may change per deployment there, not to `runtimeConfig.public`.
 
 ## Content Management
 
