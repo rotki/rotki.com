@@ -1,4 +1,5 @@
 .output
+dist
 .nuxt
 .nuxt-e2e
 .nuxt-e2e-data
