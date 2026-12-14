@@ -7,7 +7,7 @@ import 'altcha/altcha.css';
 
 /**
  * ALTCHA proof of work (https://altcha.org). Solving starts when a field of the form gets
- * focus or input, and `take` hands the solution to the one request that sends it as `captcha`.
+ * focus or input, and `take` hands the solution to the one request that sends it.
  *
  * The widget renders a `required` checkbox, which makes the browser block the submit until
  * solving is done. This component marks its form `novalidate`, so validate that form with zod.
@@ -18,8 +18,22 @@ interface StateChangeDetail {
   readonly payload?: string;
 }
 
-/** The widget fetches the challenge without a timeout, so a submit waits at most this long. */
-const TAKE_TIMEOUT_MS = 30_000;
+const { challenge = '/webapi/altcha/challenge/', invisible = false, timeoutMs = 30_000 } = defineProps<{
+  /** Where to fetch challenges. The backend signs each purpose (login, signup) with its own keys. */
+  challenge?: string;
+  /**
+   * Show nothing, and start solving as soon as the widget loads instead of on the form's first
+   * focus or input, and again after a reset. A submit waits for the solve either way, so there is
+   * nothing to click; a failed solve shows as the backend's error after the submit. An expired
+   * challenge is solved again on the next input or at submit, so a tab left open does no work.
+   */
+  invisible?: boolean;
+  /**
+   * How long a submit waits for the solution. The widget fetches the challenge without a timeout,
+   * and a costlier challenge needs longer on a slow phone.
+   */
+  timeoutMs?: number;
+}>();
 
 /** The widget mounts right after its element is defined, so no `load` event by then means it failed. */
 const MOUNT_TIMEOUT_MS = 5_000;
@@ -31,15 +45,26 @@ const START_EVENTS = ['focusin', 'input', 'change'] as const;
 const RESTARTABLE_STATES = new Set<string>(['unverified', 'expired', 'error']);
 
 /**
+ * The state after a reset, in which a hidden widget solves again by itself, since a failed request
+ * is usually tried again right away. Not after an error, which would only repeat it, and not after
+ * an expiry, which would keep a tab left open solving every few minutes: `take` and the next input
+ * start that solve instead.
+ */
+const AUTO_RESTART_STATE = 'unverified';
+
+/**
  * Read before the widget mounts, unlike `configure()`: no interaction data is collected, no
  * artificial minimum delay, and a few workers, which are plenty for this cost.
  */
-const CONFIGURATION = JSON.stringify({
+const CONFIGURATION = {
   hideFooter: true,
   humanInteractionSignature: false,
   minDuration: 0,
   workers: 4,
-});
+};
+
+/** Read once at mount, like the rest of the configuration. */
+const configuration = JSON.stringify(invisible ? { ...CONFIGURATION, display: 'invisible' } : CONFIGURATION);
 
 const widget = useTemplateRef<AltchaWidgetElement>('widget');
 
@@ -71,6 +96,8 @@ function onStateChange(event: Event): void {
   const result = state === 'verified' ? solved : undefined;
   payload = result;
   settle?.(result);
+  if (invisible && state === AUTO_RESTART_STATE)
+    startSolving();
 }
 
 function onLoad(): void {
@@ -137,7 +164,8 @@ async function load(): Promise<boolean> {
     logger.error('Failed to load ALTCHA:', error);
     return false;
   }
-  if (startPending || form?.contains(document.activeElement))
+  // Hidden, there is nothing to interact with first, so the solve gets all the time the form takes
+  if (invisible || startPending || form?.contains(document.activeElement))
     startSolving();
   return true;
 }
@@ -148,7 +176,7 @@ function nextSolution(): Promise<string | undefined> {
     const timer = setTimeout(() => {
       logger.warn('ALTCHA did not finish in time');
       finish();
-    }, TAKE_TIMEOUT_MS);
+    }, timeoutMs);
 
     function finish(solved?: string): void {
       clearTimeout(timer);
@@ -211,8 +239,8 @@ defineExpose({ reset, take });
     <altcha-widget
       ref="widget"
       class="altcha"
-      challenge="/webapi/altcha/challenge/"
-      :configuration="CONFIGURATION"
+      :challenge="challenge"
+      :configuration="configuration"
       @load="onLoad()"
       @statechange="onStateChange($event)"
     />
