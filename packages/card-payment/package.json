@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc --build && vite-ssg build",
+    "build": "vite-ssg build",
     "preview": "vite preview",
     "typecheck": "vue-tsc --build",
     "serve": "vite preview",
