@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { AltchaWidgetElement } from 'altcha/external';
 import { get } from '@vueuse/shared';
-import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
+import { onBeforeUnmount, onDeactivated, onMounted, useTemplateRef } from 'vue';
+import { altchaExpiresSoon } from '~/utils/altcha';
 import { useLogger } from '~/utils/use-logger';
 import 'altcha/altcha.css';
 
@@ -48,7 +49,7 @@ const RESTARTABLE_STATES = new Set<string>(['unverified', 'expired', 'error']);
  * The state after a reset, in which a hidden widget solves again by itself, since a failed request
  * is usually tried again right away. Not after an error, which would only repeat it, and not after
  * an expiry, which would keep a tab left open solving every few minutes: `take` and the next input
- * start that solve instead.
+ * start that solve instead. `reset` starts that solve itself; this covers the widget's own resets.
  */
 const AUTO_RESTART_STATE = 'unverified';
 
@@ -74,8 +75,19 @@ let payload: string | undefined;
 let ready: Promise<boolean> = Promise.resolve(false);
 let settle: ((solved?: string) => void) | undefined;
 let form: HTMLFormElement | undefined;
-/** The widget mounted, so its methods (`verify`, `getState`, ...) exist. */
+/**
+ * The widget is mounted, so its methods (`verify`, `reset`, ...) exist. They are getters for a
+ * component that the element drops when it leaves the page, as in a `KeepAlive` that hides this
+ * form, and creates anew, sending `load` again, when it comes back.
+ */
 let loaded = false;
+/** The widget sent `load` before, so the next one comes from a new component with nothing solved. */
+let loadedBefore = false;
+/**
+ * The widget sends `statechange` a tick after the change, so the `unverified` of a `reset` arrives
+ * after the solve that `reset` started, and must not end that solve's wait.
+ */
+let resetEventPending = false;
 let markLoaded: (() => void) | undefined;
 /** A start event came before the widget mounted, so solving starts once it has. */
 let startPending = false;
@@ -89,6 +101,10 @@ let solving = false;
 
 function onStateChange(event: Event): void {
   const { state, payload: solved } = (event as CustomEvent<StateChangeDetail>).detail;
+  if (resetEventPending && state === 'unverified') {
+    resetEventPending = false;
+    return;
+  }
   idle = RESTARTABLE_STATES.has(state);
   solving = state === 'verifying';
   if (solving)
@@ -103,6 +119,16 @@ function onStateChange(event: Event): void {
 function onLoad(): void {
   loaded = true;
   markLoaded?.();
+  if (!loadedBefore) {
+    loadedBefore = true;
+    return;
+  }
+  // Back on the page: a solution taken before is still good, a solve that ran was dropped
+  idle = !payload;
+  solving = false;
+  resetEventPending = false;
+  if ((invisible && !payload) || settle || startPending)
+    startSolving();
 }
 
 /** Runs a solve in the background; its result arrives through `statechange`. */
@@ -198,22 +224,36 @@ async function take(): Promise<string | undefined> {
   if (!element || !(await ready))
     return undefined;
 
-  let solved = payload;
+  // A form left open for a while holds a solution the backend would refuse as expired
+  let solved = payload && !altchaExpiresSoon(payload) ? payload : undefined;
   if (!solved) {
     const solution = nextSolution();
-    // A solve that focus or input started is waited for, not restarted
-    if (!solving)
+    // A running solve is waited for; a widget off the page solves once it is back
+    if (!solving && loaded)
       verify(element);
+    else if (!solving)
+      startPending = true;
     solved = await solution;
   }
   payload = undefined;
   return solved;
 }
 
-/** Clears a used solution, so the next focus or input starts a new one, and stops a solve that is still running. */
+/**
+ * Clears a used solution and stops a solve that is still running. The next focus or input starts a
+ * new one, or a hidden widget starts it right away.
+ */
 function reset(): void {
-  if (loaded)
-    get(widget)?.reset();
+  payload = undefined;
+  const element = get(widget);
+  if (!loaded || !element)
+    return;
+  element.reset();
+  resetEventPending = true;
+  idle = true;
+  solving = false;
+  if (invisible)
+    startSolving();
 }
 
 onMounted(() => {
@@ -224,10 +264,18 @@ onMounted(() => {
   ready = load();
 });
 
+// The element leaves the page and drops its component, until `load` says it is back
+onDeactivated(() => {
+  loaded = false;
+  startPending = false;
+});
+
 onBeforeUnmount(() => {
   for (const type of START_EVENTS)
     form?.removeEventListener(type, startSolving);
-  reset();
+  // Stops a running solve, without starting the one `reset` would
+  if (loaded)
+    get(widget)?.reset();
 });
 
 defineExpose({ reset, take });
