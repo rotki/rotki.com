@@ -109,7 +109,11 @@ async function requestReset(solution: string | undefined, retryAltcha: boolean =
   catch (error: unknown) {
     if (!retryAltcha || !isAltchaRefusal(error))
       throw error;
-    await requestReset(await retake(), false);
+    const fresh = await retake();
+    // No new solution (the widget did not load or the solve failed) would only be refused again
+    if (!fresh)
+      throw error;
+    await requestReset(fresh, false);
   }
 }
 

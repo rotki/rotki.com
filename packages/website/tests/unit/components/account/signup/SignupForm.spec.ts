@@ -226,6 +226,26 @@ describe('signup form', () => {
     expect(wrapper.find('[data-testid="signup-failure"]').exists()).toBe(false);
   });
 
+  it('does not send again when no new ALTCHA comes, and names the security check', async () => {
+    const { BACKEND_URL } = import.meta.env;
+    let requests = 0;
+    server.use(
+      http.post(`${BACKEND_URL}/webapi/signup/`, () => {
+        requests += 1;
+        return HttpResponse.json({ message: { altcha: [ALTCHA_ERROR] } }, { status: 400 });
+      }),
+    );
+    retakeAltcha.mockResolvedValueOnce(undefined);
+
+    const wrapper = await mountSignupForm();
+    await wrapper.get('[data-testid="finish"]').trigger('click');
+
+    await vi.waitFor(() => {
+      expect(wrapper.find('[data-testid="signup-failure"]').text()).toContain('The security check in your browser did not finish');
+    });
+    expect(requests).toBe(1);
+  });
+
   it('names the hidden security check when the backend refuses the ALTCHA twice, and solves only the ALTCHA again', async () => {
     const { BACKEND_URL } = import.meta.env;
     let requests = 0;

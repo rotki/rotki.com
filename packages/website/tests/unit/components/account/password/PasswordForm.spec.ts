@@ -132,6 +132,24 @@ describe('password reset request form', () => {
     expect(wrapper.text()).not.toContain('security check in your browser did not finish');
   });
 
+  it('does not send again when no new ALTCHA comes, and names the security check', async () => {
+    takeAltcha.mockResolvedValueOnce('expired-payload').mockResolvedValueOnce(undefined);
+    let requests = 0;
+    server.use(
+      http.post(RESET_URL, () => {
+        requests += 1;
+        return HttpResponse.json({ message: { altcha: [ALTCHA_ERROR] } }, { status: 400 });
+      }),
+    );
+
+    const wrapper = await submitResetRequest();
+
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('The security check in your browser did not finish');
+    });
+    expect(requests).toBe(1);
+  });
+
   it('names the hidden security check when the ALTCHA is refused twice, and solves only the ALTCHA again', async () => {
     let requests = 0;
     server.use(

@@ -88,6 +88,12 @@ let loadedBefore = false;
  * after the solve that `reset` started, and must not end that solve's wait.
  */
 let resetEventPending = false;
+/**
+ * A reset stopped a running solve, which still ends with its own event. A new solve waits for it:
+ * started earlier, the old solve sees the new one's controller, reports an error, and that error
+ * would end the new solve's wait.
+ */
+let abandonedSolve = false;
 let markLoaded: (() => void) | undefined;
 /** A start event came before the widget mounted, so solving starts once it has. */
 let startPending = false;
@@ -99,12 +105,33 @@ let idle = true;
  */
 let solving = false;
 
-function onStateChange(event: Event): void {
-  const { state, payload: solved } = (event as CustomEvent<StateChangeDetail>).detail;
+/**
+ * Handles the events that follow a `reset`: its own `unverified`, and the end of a solve it stopped,
+ * after which the new solve starts. True when the event needs nothing more.
+ */
+function handledAfterReset(state: string): boolean {
   if (resetEventPending && state === 'unverified') {
     resetEventPending = false;
-    return;
+    return true;
   }
+  // A `verifying` is the stopped solve's late start, not its end
+  if (!abandonedSolve || state === 'verifying')
+    return false;
+  abandonedSolve = false;
+  // A stopped solve that finished first still has a good solution
+  if (state === 'verified')
+    return false;
+  idle = true;
+  solving = false;
+  if (invisible || settle)
+    startSolving();
+  return true;
+}
+
+function onStateChange(event: Event): void {
+  const { state, payload: solved } = (event as CustomEvent<StateChangeDetail>).detail;
+  if (handledAfterReset(state))
+    return;
   idle = RESTARTABLE_STATES.has(state);
   solving = state === 'verifying';
   if (solving)
@@ -127,6 +154,7 @@ function onLoad(): void {
   idle = !payload;
   solving = false;
   resetEventPending = false;
+  abandonedSolve = false;
   if ((invisible && !payload) || settle || startPending)
     startSolving();
 }
@@ -250,8 +278,11 @@ function reset(): void {
     return;
   element.reset();
   resetEventPending = true;
+  // Still `solving`, so a `take` waits for the solve that starts once the stopped one has ended
+  abandonedSolve = solving;
+  if (abandonedSolve)
+    return;
   idle = true;
-  solving = false;
   if (invisible)
     startSolving();
 }

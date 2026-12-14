@@ -48,9 +48,9 @@ export function useAltchaSolve(altcha: Readonly<ShallowRef<AltchaHandle | null>>
   }
 
   return {
-    retake: async () => solve(true),
+    retake: async (): Promise<string | undefined> => solve(true),
     securityCheckNote: readonly(securityCheckNote),
     solving: readonly(solving),
-    take: async () => solve(false),
+    take: async (): Promise<string | undefined> => solve(false),
   };
 }

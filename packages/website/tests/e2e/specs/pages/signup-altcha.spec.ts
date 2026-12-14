@@ -76,7 +76,11 @@ test.describe('signup security check', () => {
   test('resets the security check without errors when the backend refuses it', async ({ page }) => {
     const errors = collectErrors(page);
     const challenges = await mockSignupChallenge(page, 600);
-    await page.route('**/webapi/signup/', async route => route.fulfill({ status: 400, json: { message: { altcha: [ALTCHA_ERROR] } } }));
+    let requests = 0;
+    await page.route('**/webapi/signup/', async (route) => {
+      requests += 1;
+      await route.fulfill({ status: 400, json: { message: { altcha: [ALTCHA_ERROR] } } });
+    });
     await page.goto('/signup');
     await waitForSignupForm(page);
     await completeAccountStep(page);
@@ -87,6 +91,8 @@ test.describe('signup security check', () => {
     await expect(page.getByRole('alert')).toContainText('security check');
     // The reset solves a new challenge right away, ready for the next click
     await expect.poll(() => challenges.count()).toBeGreaterThan(1);
+    // One more try with a new solution, then the message
+    expect(requests).toBe(2);
     expect(errors.filter(error => error.includes('reset'))).toEqual([]);
   });
 
@@ -163,6 +169,7 @@ test.describe('signup security check', () => {
     await page.waitForURL('**/activation');
     expect(sent).toHaveLength(2);
     expect(sent.every(payload => typeof payload === 'string')).toBe(true);
+    expect(captchaSignature(sent[0])).not.toBe(captchaSignature(sent[1]));
     expect(errors.filter(error => error.includes('reset'))).toEqual([]);
   });
 

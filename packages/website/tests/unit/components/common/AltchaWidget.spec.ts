@@ -14,6 +14,9 @@ function payload(name: string, expiresAt: number): string {
   return btoa(JSON.stringify({ challenge: { parameters: { expiresAt }, signature: name }, solution: { counter: 1 } }));
 }
 
+/** A solve that keeps running until a reset stops it. */
+const HOLD = 'hold';
+
 /** What the fake widget hands out for each solve, in order. */
 let solutions: string[] = [];
 let verifies = 0;
@@ -42,11 +45,33 @@ class FakeAltcha extends HTMLElement {
     });
   }
 
+  /** The solve that is running, marked aborted by `reset`. */
+  private running: { aborted: boolean } | undefined;
+  /** Ends a solve that `HOLD` keeps running. */
+  private release: (() => void) | undefined;
+
+  /**
+   * Hands out the next of `solutions`, or keeps running until `reset` for `HOLD`. A stopped solve
+   * ends with `unverified`, or with `error` when another solve took its place, like the real one.
+   */
   async verify(): Promise<void> {
     verifies += 1;
+    const run = { aborted: false };
+    this.running = run;
     const solved = solutions.shift();
     this.send('verifying');
-    await Promise.resolve();
+    if (solved === HOLD) {
+      await new Promise<void>((resolve) => {
+        this.release = resolve;
+      });
+    }
+    else {
+      await Promise.resolve();
+    }
+    if (run.aborted) {
+      this.send(this.running === run ? 'unverified' : 'error');
+      return;
+    }
     this.send(solved ? 'verified' : 'error', solved);
   }
 
@@ -54,7 +79,11 @@ class FakeAltcha extends HTMLElement {
   reset(): void {
     if (!this.mounted)
       throw new TypeError('reset is not a function');
+    if (this.running)
+      this.running.aborted = true;
     this.send('unverified');
+    this.release?.();
+    this.release = undefined;
   }
 
   private send(state: string, solved?: string): void {
@@ -88,15 +117,21 @@ function currentWidget(): Widget {
   return widget;
 }
 
-async function mountWidget(): Promise<Widget> {
+/** Mounts the form and waits for the hidden widget's first solve to start. */
+async function mountForm(): Promise<FakeAltcha> {
   const wrapper = await mountSuspended(Form, { attachTo: document.body });
   mounted.push(wrapper);
   const element = wrapper.element.querySelector('altcha-widget');
   if (!(element instanceof FakeAltcha))
     throw new TypeError('The widget did not render');
-  // The hidden widget solves as soon as it loads
+  await vi.waitFor(() => expect(verifies).toBe(1));
+  return element;
+}
+
+/** Mounts the form and waits until the hidden widget, which solves as soon as it loads, is done. */
+async function mountWidget(): Promise<Widget> {
+  const element = await mountForm();
   await vi.waitFor(() => expect(element.lastState).toBe('verified'));
-  expect(verifies).toBe(1);
   return currentWidget();
 }
 
@@ -150,6 +185,16 @@ describe('altcha widget', () => {
     await nextTick();
     // Back on the page with nothing held, the hidden widget solves again by itself
     await expect(widget.take()).resolves.toBe(payload('second', NOW_S + 600));
+    expect(verifies).toBe(2);
+  });
+
+  it('starts the new solve only once the one a reset stopped has ended', async () => {
+    solutions = [HOLD, payload('fresh', NOW_S + 600)];
+    await mountForm();
+    const widget = currentWidget();
+
+    widget.reset();
+    await expect(widget.take()).resolves.toBe(payload('fresh', NOW_S + 600));
     expect(verifies).toBe(2);
   });
 

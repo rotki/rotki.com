@@ -84,6 +84,9 @@ async function postSignup(
     if (!retryAltcha || !isAltchaRefusal(error))
       throw error;
     const solution = await get(invoiceDetails)?.retakeAltcha();
+    // No new solution (the widget did not load or the solve failed) would only be refused again
+    if (!solution)
+      throw error;
     return postSignup(payload, { recaptchaToken, altcha: solution }, false);
   }
 }
