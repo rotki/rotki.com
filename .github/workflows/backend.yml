@@ -1,0 +1,70 @@
+name: backend
+
+# Only the Go server. Kept out of `ci` so a change that leaves backend/ alone does not run it: the e2e
+# job still builds and runs the server, and Codecov carries the `backend` flag forward.
+on:
+  push:
+    branches:
+      - main
+      - staging
+      - develop
+      - 'feature/**'
+    paths:
+      - 'backend/**'
+      - .github/workflows/backend.yml
+  pull_request:
+    branches:
+      - main
+      - staging
+      - develop
+      - 'feature/**'
+    paths:
+      - 'backend/**'
+      - .github/workflows/backend.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions: { }
+
+jobs:
+  backend:
+    if: github.repository == 'rotki/rotki.com'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Codecov upload over OIDC
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      # No separate `go build ./...`: the tests and golangci-lint compile every package.
+      - name: Run tests with coverage
+        run: make coverage
+
+      - name: Upload backend coverage
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: backend/coverage.out
+          disable_search: true
+          flags: backend
+          # A fork PR gets no OIDC token; Codecov accepts its upload without one.
+          use_oidc: ${{ !github.event.pull_request.head.repo.fork }}
+
+      - name: Install golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+          working-directory: backend
