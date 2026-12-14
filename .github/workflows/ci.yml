@@ -312,9 +312,13 @@ jobs:
         run: pnpm --filter @rotki/website check:initial-chunks
 
       # Guard 2: Lighthouse (report-only — serves the generated files itself)
+      # Pull requests take one run per page (lighthouserc.json asks for three, the median of which
+      # pushes keep): the scores only report, and the extra runs cost two minutes.
       - name: Run Lighthouse CI
         continue-on-error: true
-        run: pnpm run lighthouse
+        env:
+          LHCI_RUNS: ${{ github.event_name == 'pull_request' && '1' || '3' }}
+        run: pnpm run lighthouse --collect.numberOfRuns="${LHCI_RUNS}"
 
       - name: Summarize Lighthouse scores
         if: always()
