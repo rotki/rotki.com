@@ -5,6 +5,7 @@ import { get, set } from '@vueuse/shared';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
+import { z } from 'zod';
 import { server } from '~~/tests/mocks/server';
 import SignupForm from '~/components/account/signup/SignupForm.vue';
 import SignupInvoiceDetails from '~/components/account/signup/SignupInvoiceDetails.vue';
@@ -69,6 +70,9 @@ const FILLED_INVOICE: SignupInvoicePayload = {
 
 const resetAltcha = vi.fn();
 const resetCaptchas = vi.fn();
+const retakeAltcha = vi.fn(async (): Promise<string | undefined> => 'fresh-payload');
+
+const ALTCHA_ERROR = 'The captcha is not valid or has expired. Please try again.';
 const takeAltcha = vi.fn(async (): Promise<string | undefined> => 'altcha-payload');
 
 /** The ALTCHA widget solves in web workers, which tests don't have. */
@@ -116,7 +120,7 @@ const InvoiceStub = defineComponent({
     'update:modelValue': (_value: SignupInvoicePayload): boolean => true,
   },
   setup(_, { emit, expose }) {
-    expose({ resetAltcha, resetCaptchas });
+    expose({ resetAltcha, resetCaptchas, retakeAltcha });
     const newsletterConsent = ref<boolean>(false);
 
     function updateNewsletterConsent(event: Event): void {
@@ -194,16 +198,46 @@ describe('signup form', () => {
     });
   });
 
-  it('names the hidden security check when the backend refuses the ALTCHA, and solves only the ALTCHA again', async () => {
+  it('tries once more with a new ALTCHA when the backend refuses the first, keeping the reCAPTCHA token', async () => {
     const { BACKEND_URL } = import.meta.env;
+    const bodies: Record<string, unknown>[] = [];
     server.use(
-      http.post(`${BACKEND_URL}/webapi/signup/`, () => HttpResponse.json(
-        { message: { altcha: ['The captcha is not valid or has expired. Please try again.'] } },
-        { status: 400 },
-      )),
+      http.post(`${BACKEND_URL}/webapi/signup/`, async ({ request }) => {
+        bodies.push(z.record(z.string(), z.unknown()).parse(await request.json()));
+        return bodies.length === 1
+          ? HttpResponse.json({ message: { altcha: [ALTCHA_ERROR] } }, { status: 400 })
+          : HttpResponse.json({ result: false, message: { username: ['taken'] } });
+      }),
     );
     resetAltcha.mockClear();
     resetCaptchas.mockClear();
+    retakeAltcha.mockClear();
+
+    const wrapper = await mountSignupForm();
+    await wrapper.get('[data-testid="finish"]').trigger('click');
+
+    await vi.waitFor(() => {
+      expect(bodies).toHaveLength(2);
+    });
+    expect(bodies[0]).toMatchObject({ altcha: 'altcha-payload', captcha: 'test-token' });
+    expect(bodies[1]).toMatchObject({ altcha: 'fresh-payload', captcha: 'test-token' });
+    expect(retakeAltcha).toHaveBeenCalledOnce();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="signup-failure"]').exists()).toBe(false);
+  });
+
+  it('names the hidden security check when the backend refuses the ALTCHA twice, and solves only the ALTCHA again', async () => {
+    const { BACKEND_URL } = import.meta.env;
+    let requests = 0;
+    server.use(
+      http.post(`${BACKEND_URL}/webapi/signup/`, () => {
+        requests += 1;
+        return HttpResponse.json({ message: { altcha: [ALTCHA_ERROR] } }, { status: 400 });
+      }),
+    );
+    resetAltcha.mockClear();
+    resetCaptchas.mockClear();
+    retakeAltcha.mockClear();
 
     const wrapper = await mountSignupForm();
     await wrapper.get('[data-testid="finish"]').trigger('click');
@@ -212,6 +246,9 @@ describe('signup form', () => {
       expect(wrapper.find('[data-testid="signup-failure"]').text()).toContain('The security check in your browser did not finish. Please try again, and if it keeps failing, contact support@rotki.com.');
     });
     expect(wrapper.find('[data-testid="signup-failure"]').text()).not.toContain('captcha');
+    // One retry, then the reset that readies a solution for the next click
+    expect(requests).toBe(2);
+    expect(retakeAltcha).toHaveBeenCalledOnce();
     // The reCAPTCHA is checked after the ALTCHA, so its token is still good
     expect(resetAltcha).toHaveBeenCalledOnce();
     expect(resetCaptchas).not.toHaveBeenCalled();

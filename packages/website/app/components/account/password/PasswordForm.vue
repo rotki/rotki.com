@@ -27,7 +27,7 @@ const { t } = useI18n({ useScope: 'global' });
 const emailAddress = ref<string>('');
 const loading = ref<boolean>(false);
 const altcha = useTemplateRef<InstanceType<typeof AltchaWidget>>('altcha');
-const { securityCheckNote, solving, take } = useAltchaSolve(altcha);
+const { retake, securityCheckNote, solving, take } = useAltchaSolve(altcha);
 
 const {
   onError,
@@ -90,6 +90,29 @@ function waitNote(allowedIn: unknown): string {
   return typeof allowedIn === 'number' && allowedIn > 0 ? ` ${tryAgainIn(allowedIn, t)}` : '';
 }
 
+/**
+ * Asks for the reset e-mail, and once more with a new ALTCHA solution if the backend refuses the
+ * first one: its challenge usually expired while the form was open. The backend checks the ALTCHA
+ * before the reCAPTCHA, so the reCAPTCHA token is still unused then.
+ */
+async function requestReset(solution: string | undefined, retryAltcha: boolean = true): Promise<void> {
+  try {
+    await fetchWithCsrf<void>('/webapi/password-reset/request/', {
+      method: 'POST',
+      body: {
+        altcha: solution,
+        captcha: get(recaptchaToken),
+        email: get(emailAddress),
+      },
+    });
+  }
+  catch (error: unknown) {
+    if (!retryAltcha || !isAltchaRefusal(error))
+      throw error;
+    await requestReset(await retake(), false);
+  }
+}
+
 async function reset(): Promise<void> {
   if (get(loading) || get(solving) || !form.validate())
     return;
@@ -100,14 +123,7 @@ async function reset(): Promise<void> {
     return;
   set(loading, true);
   try {
-    await fetchWithCsrf<void>('/webapi/password-reset/request/', {
-      method: 'POST',
-      body: {
-        altcha: solution,
-        captcha: get(recaptchaToken),
-        email: get(emailAddress),
-      },
-    });
+    await requestReset(solution);
     // History state, not the query: the address must not end up in the URL.
     await navigateTo({
       path: '/password/send',

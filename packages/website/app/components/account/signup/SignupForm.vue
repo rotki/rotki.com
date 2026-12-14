@@ -58,19 +58,18 @@ const { fetchWithCsrf } = useFetchWithCsrf();
 const { saveRedirectUrl } = useRedirectUrl();
 const { chronicle } = useSigilEvents();
 
-async function signup({ recaptchaToken, altcha }: SignupCaptchas): Promise<void> {
-  set(loading, true);
-  set(failure, undefined);
-
-  const payload: SignupPayload = {
-    ...get(accountForm),
-    ...get(invoiceForm),
-  };
-
+/**
+ * Posts the signup, and once more with a new ALTCHA solution if the backend refuses the first one:
+ * its challenge usually expired while the form was open. The backend checks the ALTCHA before the
+ * reCAPTCHA, so the reCAPTCHA token is still unused then.
+ */
+async function postSignup(
+  payload: SignupPayload,
+  { recaptchaToken, altcha }: SignupCaptchas,
+  retryAltcha: boolean = true,
+): Promise<ApiResponse<boolean, ValidationErrors>> {
   try {
-    const { result, message } = await fetchWithCsrf<
-      ApiResponse<boolean, ValidationErrors>
-    >('/webapi/signup/', {
+    return await fetchWithCsrf<ApiResponse<boolean, ValidationErrors>>('/webapi/signup/', {
       method: 'POST',
       // Creates the account with a one-time captcha token, so it must not be sent twice.
       retry: false,
@@ -80,6 +79,26 @@ async function signup({ recaptchaToken, altcha }: SignupCaptchas): Promise<void>
         ...payload,
       },
     });
+  }
+  catch (error: unknown) {
+    if (!retryAltcha || !isAltchaRefusal(error))
+      throw error;
+    const solution = await get(invoiceDetails)?.retakeAltcha();
+    return postSignup(payload, { recaptchaToken, altcha: solution }, false);
+  }
+}
+
+async function signup(captchas: SignupCaptchas): Promise<void> {
+  set(loading, true);
+  set(failure, undefined);
+
+  const payload: SignupPayload = {
+    ...get(accountForm),
+    ...get(invoiceForm),
+  };
+
+  try {
+    const { result, message } = await postSignup(payload, captchas);
     if (result) {
       chronicle(SigilEvents.SIGNUP_COMPLETED, {});
       const redirectUrl = getSingleRouteParam(route.query.redirectUrl);

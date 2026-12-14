@@ -43,6 +43,8 @@ const AltchaStub = defineComponent({
 
 const RESET_URL = `${import.meta.env.BACKEND_URL}/webapi/password-reset/request/`;
 
+const ALTCHA_ERROR = 'The captcha is not valid or has expired. Please try again.';
+
 async function submitResetRequest() {
   const wrapper = await mountSuspended(PasswordForm, {
     global: {
@@ -61,6 +63,7 @@ describe('password reset request form', () => {
   beforeEach(() => {
     resetAltcha.mockClear();
     resetCaptcha.mockClear();
+    takeAltcha.mockClear();
   });
 
   it('sends the solved ALTCHA as altcha next to the reCAPTCHA token', async () => {
@@ -100,12 +103,42 @@ describe('password reset request form', () => {
     expect(resetAltcha).not.toHaveBeenCalled();
   });
 
-  it('names the hidden security check when the ALTCHA is refused, and solves only the ALTCHA again', async () => {
+  it('tries once more with a new ALTCHA when the backend refuses the first, keeping the reCAPTCHA token', async () => {
+    takeAltcha.mockResolvedValueOnce('expired-payload').mockResolvedValueOnce('fresh-payload');
+    const bodies: unknown[] = [];
     server.use(
-      http.post(RESET_URL, () => HttpResponse.json(
-        { message: { altcha: ['The captcha is not valid or has expired. Please try again.'] } },
-        { status: 400 },
-      )),
+      http.post(RESET_URL, async ({ request }) => {
+        const body = await request.json();
+        bodies.push(body);
+        return bodies.length === 1
+          ? HttpResponse.json({ message: { altcha: [ALTCHA_ERROR] } }, { status: 400 })
+          : HttpResponse.json({ result: true });
+      }),
+    );
+
+    const wrapper = await submitResetRequest();
+
+    await vi.waitFor(() => {
+      expect(bodies).toEqual([
+        { altcha: 'expired-payload', captcha: 'test-token', email: 'user@example.com' },
+        { altcha: 'fresh-payload', captcha: 'test-token', email: 'user@example.com' },
+      ]);
+    });
+    await flushPromises();
+    // The refused solution is dropped before the new one is taken
+    expect(resetAltcha).toHaveBeenCalledOnce();
+    expect(resetAltcha.mock.invocationCallOrder[0]).toBeLessThan(takeAltcha.mock.invocationCallOrder.at(-1) ?? 0);
+    expect(resetCaptcha).not.toHaveBeenCalled();
+    expect(wrapper.text()).not.toContain('security check in your browser did not finish');
+  });
+
+  it('names the hidden security check when the ALTCHA is refused twice, and solves only the ALTCHA again', async () => {
+    let requests = 0;
+    server.use(
+      http.post(RESET_URL, () => {
+        requests += 1;
+        return HttpResponse.json({ message: { altcha: [ALTCHA_ERROR] } }, { status: 400 });
+      }),
     );
 
     const wrapper = await submitResetRequest();
@@ -116,8 +149,10 @@ describe('password reset request form', () => {
       );
     });
     expect(wrapper.text()).not.toContain('captcha');
+    // One retry, then the reset that readies a solution for the next click
+    expect(requests).toBe(2);
+    expect(resetAltcha).toHaveBeenCalledTimes(2);
     // The reCAPTCHA is checked after the ALTCHA, so its token is still good
-    expect(resetAltcha).toHaveBeenCalledOnce();
     expect(resetCaptcha).not.toHaveBeenCalled();
   });
 

@@ -51,7 +51,7 @@ const { t } = useI18n({ useScope: 'global' });
 
 const terms = ref<boolean>(false);
 const altcha = useTemplateRef<InstanceType<typeof AltchaWidget>>('altcha');
-const { securityCheckNote, solving, take } = useAltchaSolve(altcha);
+const { retake: retakeAltcha, securityCheckNote, solving, take } = useAltchaSolve(altcha);
 /** Company name and VAT ID only show for company purchases. */
 const isCompany = ref<boolean>(!!get(modelValue).companyName || !!get(modelValue).vatId);
 
@@ -157,7 +157,7 @@ watch(() => externalResults, (fieldErrors) => {
   }
 }, { immediate: true });
 
-defineExpose({ resetAltcha, resetCaptchas });
+defineExpose({ resetAltcha, resetCaptchas, retakeAltcha });
 </script>
 
 <template>
