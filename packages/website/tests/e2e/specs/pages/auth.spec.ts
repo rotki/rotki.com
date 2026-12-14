@@ -308,7 +308,8 @@ test.describe('password recovery', () => {
 
     await page.waitForURL('**/password/send');
     await expect(page.getByTestId('sent-to')).toHaveText('someone@example.com');
-    expect(requestBody).toEqual({ captcha: FAKE_CAPTCHA_TOKEN, email: 'someone@example.com' });
+    // The hidden ALTCHA solves the mock's challenge by itself
+    expect(requestBody).toEqual({ altcha: expect.any(String), captcha: FAKE_CAPTCHA_TOKEN, email: 'someone@example.com' });
   });
 
   test('lets the user retry after the backend rejects the captcha', async ({ page }) => {
