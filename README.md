@@ -186,15 +186,15 @@ paint, even when the code is only needed further down the page.
 
 | Page                 | Initial JS budget (gzip) | Measured (2026-12) |
 | -------------------- | ------------------------ | ------------------ |
-| `/`                  | 260 KB                   | 255 KB             |
-| `/products`          | 260 KB                   | 256 KB             |
-| `/pricing`           | 275 KB                   | 269 KB             |
-| `/download`          | 295 KB                   | 291 KB             |
-| `/integrations`      | 270 KB                   | 264 KB             |
-| `/integrations/aave` | 260 KB                   | 254 KB             |
-| `/compare`           | 270 KB                   | 266 KB             |
-| `/compare/koinly`    | 270 KB                   | 265 KB             |
-| `/features`          | 270 KB                   | 265 KB             |
+| `/`                  | 265 KB                   | 260 KB             |
+| `/products`          | 265 KB                   | 260 KB             |
+| `/pricing`           | 280 KB                   | 273 KB             |
+| `/download`          | 300 KB                   | 295 KB             |
+| `/integrations`      | 275 KB                   | 268 KB             |
+| `/integrations/aave` | 265 KB                   | 258 KB             |
+| `/compare`           | 275 KB                   | 270 KB             |
+| `/compare/koinly`    | 275 KB                   | 270 KB             |
+| `/features`          | 275 KB                   | 269 KB             |
 
 Those pages may also block their first paint on one stylesheet only (`entry.css`). A component
 that imports its own CSS gets a second `<link rel="stylesheet">`, which costs another round trip
@@ -206,7 +206,9 @@ to 76 on a local build (LCP 5.3 s to 4.4 s, total blocking time 255 ms to 109 ms
 exist to keep that gain, not as a target to fill. In December 2026 two dependency updates
 raised every page by about 19 KB without changing what loads: Nuxt 4.7 (about 5 KB of
 runtime) and `@rotki/ui-library` 3.5 (about 14 KB for the tailwind-variants 4 class merge
-engine). The budgets moved with them, keeping 4 to 6 KB of room.
+engine). The budgets moved with them, keeping 4 to 6 KB of room. Later that month Vue 3.5.47,
+vue-router 5.6 and the vue-i18n security update added about 3 KB more to the shared `vue-core`
+chunk, and the budgets moved by 5 KB.
 
 **When a page goes over.** The usual cause is a section below the first screen imported
 eagerly. Load it with `defineLazyHydrationComponent('visible', () => import('...'))` from
