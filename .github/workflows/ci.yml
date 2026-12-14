@@ -288,7 +288,7 @@ jobs:
         run: |
           set -euo pipefail
           dir=packages/website/.output/public
-          pages="index.html products/index.html integrations/aave/index.html"
+          pages="index.html products/index.html integrations/aave/index.html compare/koinly/index.html"
           fail=0
           for p in $pages; do
             f="$dir/$p"
@@ -311,7 +311,7 @@ jobs:
       - name: Initial JavaScript per page
         run: pnpm --filter @rotki/website check:initial-chunks
 
-      # Guard 2: Lighthouse (report-only — serves the generated files itself)
+      # Guard 2: Lighthouse (report-only, serves the generated files itself)
       # Pull requests take one run per page (lighthouserc.json asks for three, the median of which
       # pushes keep): the scores only report, and the extra runs cost two minutes.
       - name: Run Lighthouse CI
