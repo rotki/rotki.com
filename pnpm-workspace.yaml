@@ -34,7 +34,7 @@ overrides:
   glob@^13: 13.0.7
   # GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c: rimraf allows ^14.0.3, but pnpm keeps
   # the vulnerable 14.0.3. Drop this when rimraf moves on.
-  glob@^14: 14.0.6
+  glob@^14: 14.0.9
   # oxfmt (through @rotki/eslint-config) pins the vulnerable 2.1.0. Drop this when it moves on.
   tinypool@2.1.0: 2.1.2
   # jsdom 28.1.0 (a test-tooling peer) allows undici ^7.21.0, but pnpm kept the
