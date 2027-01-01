@@ -27,6 +27,10 @@ describe('getSafeRedirectUrl', () => {
     it('should reject protocol-relative URLs (//)', () => {
       expect(getSafeRedirectUrl('//evil.com/path')).toBe('/home/subscription');
     });
+
+    it.each(['/\\other.example', '/%5Cother.example'])('should reject paths that resolve to another origin: %s', (url) => {
+      expect(getSafeRedirectUrl(url)).toBe('/home/subscription');
+    });
   });
 
   describe('same-origin URLs', () => {
