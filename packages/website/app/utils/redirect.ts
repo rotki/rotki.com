@@ -11,9 +11,11 @@ export function getSafeRedirectUrl(url: string, fallback: string = '/home/subscr
     if (!decoded)
       return fallback;
 
-    // Allow relative paths (they're always same-origin)
-    if (decoded.startsWith('/') && !decoded.startsWith('//'))
-      return decoded;
+    // Browsers can treat a backslash after the leading slash as a second slash.
+    if (decoded.startsWith('/') && !decoded.startsWith('//')) {
+      const { origin } = window.location;
+      return new URL(decoded, origin).origin === origin ? decoded : fallback;
+    }
 
     return isSameOriginAbsoluteUrl(decoded) ? decoded : fallback;
   }
